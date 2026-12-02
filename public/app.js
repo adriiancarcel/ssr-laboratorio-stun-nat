@@ -15,7 +15,7 @@ const DEVICES = [
   { id: 'pc', name: 'PC-Cliente', kind: 'pc', x: 110, y: 300, program: 'stun_client.py', autorun: false,
     interfaces: [{ name: 'eth0', ip: '192.168.1.10', mask: '255.255.255.0' }], gateway: '192.168.1.1' },
   { id: 'nat', name: 'Router-NAT', kind: 'router', x: 340, y: 300, program: 'nat.py', autorun: true,
-    interfaces: [{ name: 'eth0', ip: '192.168.1.1', mask: '255.255.255.0' }, { name: 'eth1', ip: '83.45.12.7', mask: '255.255.255.0' }], gateway: null },
+    interfaces: [{ name: 'eth0', ip: '192.168.1.1', mask: '255.255.255.0' }, { name: 'eth1', ip: '192.0.2.7', mask: '255.255.255.0' }], gateway: null },
   { id: 's1', name: 'Servidor-STUN-1', kind: 'server', x: 860, y: 140, program: 'stun_server.py', autorun: true,
     interfaces: [{ name: 'eth0', ip: '203.0.113.10', mask: '255.255.255.0' }], gateway: '203.0.113.1' },
   { id: 's2', name: 'Servidor-STUN-2', kind: 'server', x: 860, y: 460, program: 'stun_server.py', autorun: true,
