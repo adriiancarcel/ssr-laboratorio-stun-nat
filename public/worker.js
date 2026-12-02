@@ -90,6 +90,7 @@ _time.sleep = sys.modules["ipstack"].sleep
 
 def __run(src, filename):
     import socket, ipstack
+    sys.argv = [filename]          # sin argumentos: cada programa usa su configuración del laboratorio
     socket._reset()
     g = {"__name__": "__main__", "__file__": filename}
     try:

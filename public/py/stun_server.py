@@ -6,13 +6,22 @@ Escucha en tres puertos UDP:
   3479  puerto alternativo: responde cuando el cliente pide "cambiar puerto"
   3480  canal con el otro servidor: cuando el cliente pide "cambiar IP",
         este servidor pide al otro que responda desde su IP y puerto 3479
+
+Uso en una máquina real:  python3 stun_server.py IP_DEL_OTRO_SERVIDOR [IP_PROPIA]
+(en el laboratorio web la IP del otro servidor ya viene configurada)
 """
-import socket
 import select
+import socket
 import struct
+import sys
 import time
 
 PEER = "198.51.100.20"          # IP del otro servidor STUN
+BIND_IP = "0.0.0.0"              # escucha en todas las interfaces
+if len(sys.argv) > 1 and sys.argv[1]:  # en una máquina real: python3 stun_server.py IP_DEL_OTRO [IP_PROPIA]
+    PEER = sys.argv[1]
+if len(sys.argv) > 2:
+    BIND_IP = sys.argv[2]
 MAIN_PORT, ALT_PORT, PEER_PORT = 3478, 3479, 3480
 
 MAGIC_COOKIE = 0x2112A442
@@ -50,11 +59,11 @@ def parse_request(data):
 
 def main():
     main_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    main_sock.bind(("0.0.0.0", MAIN_PORT))
+    main_sock.bind((BIND_IP, MAIN_PORT))
     alt_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    alt_sock.bind(("0.0.0.0", ALT_PORT))
+    alt_sock.bind((BIND_IP, ALT_PORT))
     peer_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    peer_sock.bind(("0.0.0.0", PEER_PORT))
+    peer_sock.bind((BIND_IP, PEER_PORT))
     print(f"[STUN] escuchando en UDP {MAIN_PORT}, {ALT_PORT} y {PEER_PORT}")
 
     while True:

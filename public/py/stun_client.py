@@ -8,13 +8,18 @@ Todas las pruebas usan el MISMO socket, es decir, el mismo puerto local:
              A1 != A2 -> mapeo dependiente del destino (NAT simétrico)
   Prueba III (cambiar solo puerto) -> si llega: restricted cone
                                       si no:    port-restricted cone
+
+Uso en una máquina real:  python3 stun_client.py IP_SERVIDOR_1 IP_SERVIDOR_2
 """
 import os
 import socket
 import struct
+import sys
 
 SERVER_1 = ("203.0.113.10", 3478)
 SERVER_2 = ("198.51.100.20", 3478)
+if len(sys.argv) > 2:                  # en una máquina real: python3 stun_client.py IP1 IP2
+    SERVER_1, SERVER_2 = (sys.argv[1], 3478), (sys.argv[2], 3478)
 TIMEOUT, RETRIES = 1.5, 2
 
 MAGIC_COOKIE = 0x2112A442

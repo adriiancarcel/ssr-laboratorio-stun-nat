@@ -53,6 +53,7 @@
 <main class="layout">
   <section class="workspace" aria-label="Espacio de trabajo lógico">
     <div class="ws-tab">Lógico</div>
+    <p id="narration" class="narration" aria-live="polite" hidden></p>
     <svg id="topo" viewBox="0 0 1000 560" role="img" aria-label="Topología: PC, router NAT, Internet y dos servidores STUN"></svg>
     <p class="hint">Haz clic en un equipo para ver su configuración, su código y su terminal.</p>
   </section>
@@ -76,6 +77,20 @@
       </div>
       <label for="speed" class="speedlabel">Velocidad de reproducción</label>
       <input id="speed" type="range" min="0.5" max="4" step="0.5" value="1">
+      <div class="pcap">
+        <label for="selLink">Captura del enlace</label>
+        <div class="pcap-row">
+          <select id="selLink">
+            <option value="all">Todos los enlaces</option>
+            <option value="0">LAN: PC-Cliente y Router-NAT</option>
+            <option value="1">WAN: Router-NAT e Internet</option>
+            <option value="2">Internet y Servidor-STUN-1</option>
+            <option value="3">Internet y Servidor-STUN-2</option>
+          </select>
+          <button id="btnPcap">Descargar captura</button>
+        </div>
+        <p id="pcapMsg" class="muted small" aria-live="polite"></p>
+      </div>
       <p id="simNote" class="muted small">En tiempo real los datagramas se entregan al instante. Cambia a Simulación para seguirlos salto a salto.</p>
     </div>
   </aside>

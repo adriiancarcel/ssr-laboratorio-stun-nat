@@ -144,6 +144,23 @@ function originalCode(dev) {
   return dev.transform ? dev.transform(src) : src;
 }
 
+/* El código editado se guarda junto con una huella del original: si el código
+   del trabajo cambia en una versión nueva de la web, se descarta lo guardado. */
+function fingerprint(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16);
+}
+function saveCode(dev) { store.set('stunlab:' + dev.id, JSON.stringify({ base: fingerprint(originalCode(dev)), code: dev.code })); }
+function loadCode(dev) {
+  try {
+    const saved = JSON.parse(store.get('stunlab:' + dev.id));
+    if (saved && saved.base === fingerprint(originalCode(dev)) && typeof saved.code === 'string') return saved.code;
+  } catch { /* nada guardado o formato antiguo */ }
+  store.del('stunlab:' + dev.id);
+  return null;
+}
+
 function spawn(dev) {
   dev.ctrl = new Int32Array(new SharedArrayBuffer(16));
   dev.data = new Uint8Array(new SharedArrayBuffer(INBOX));
@@ -235,6 +252,29 @@ function writeInbox(dev, iface, frame) {
 let mode = 'realtime', playing = false, animating = false, stepOnce = false;
 const queue = [];
 const events = [];
+const capture = [];            // datagramas vistos en cada enlace, para exportar a .pcap
+const LINK_NAMES = ['LAN: PC-Cliente y Router-NAT', 'WAN: Router-NAT e Internet', 'Internet y Servidor-STUN-1', 'Internet y Servidor-STUN-2'];
+
+function linkIndex(dev, iface) {
+  return LINKS.findIndex((l) => (l.a[0] === dev && l.a[1] === iface) || (l.b[0] === dev && l.b[1] === iface));
+}
+
+/* Frase que explica un salto, para seguir la demostración en clase */
+function narrate(t, d) {
+  if (!d.ok || !d.udp) return `Datagrama de ${byId[t.from].name} a ${byId[t.to].name}.`;
+  const src = `${d.ip.src}:${d.udp.sport}`, dst = `${d.ip.dst}:${d.udp.dport}`;
+  const what = d.stun ? d.stun.name : 'Datagrama UDP';
+  const xor = d.stun && d.stun.attrs.find((a) => a.type === 0x0020);
+  const chg = d.stun && d.stun.attrs.find((a) => a.type === 0x0003);
+  if (t.from === 'pc') return `El PC envía un ${what}${chg ? ' pidiendo ' + chg.desc : ''} desde su dirección privada ${src} hacia ${dst}.`;
+  if (t.from === 'nat' && t.to === 'inet') return `El router NAT ha cambiado el origen por su dirección pública ${src} y lo reenvía a Internet.`;
+  if (t.from === 'nat' && t.to === 'pc') return `El router NAT ha encontrado el mapeo y cambia el destino a ${dst}, la dirección privada del PC.`;
+  if (t.from === 'inet' && t.to === 'nat') return `Llega al router NAT un ${what} desde ${src} para ${dst}. El NAT comprueba su tabla y su filtrado.`;
+  if (t.from === 'inet') return `Internet entrega el ${what} a ${byId[t.to].name} (TTL ${d.ip.ttl}).`;
+  if (d.udp.dport === 3480) return `${byId[t.from].name} pide al otro servidor que responda al cliente desde su propia IP.`;
+  if (xor) return `${byId[t.from].name} responde desde ${src}: ha visto al cliente como ${xor.ip}:${xor.port} (XOR-MAPPED-ADDRESS).`;
+  return `${byId[t.from].name} envía un ${what} de ${src} a ${dst}.`;
+}
 
 function peer(dev, iface) {
   for (const l of LINKS) {
@@ -296,12 +336,14 @@ function deliver(t) {
 }
 
 function logEvent(t, d, note, drop) {
-  const ev = { n: events.length + 1, time: netTime(), last: byId[t.from].name, at: byId[t.to].name, atIface: t.toIface, fromIface: t.fromIface, d, note, drop: !!drop };
+  const ev = { n: events.length + 1, time: netTime(), last: byId[t.from].name, at: byId[t.to].name, atIface: t.toIface, fromIface: t.fromIface, d, note, drop: !!drop, text: t.text || narrate(t, d) };
   events.push(ev);
   if (events.length > 600) events.shift();
+  capture.push({ wall: Date.now(), link: linkIndex(t.from, t.fromIface), frame: t.frame });
+  if (capture.length > 20000) capture.shift();
   const tr = document.createElement('tr');
   if (drop) tr.className = 'drop';
-  tr.title = note || pduSummary(d);
+  tr.title = note || ev.text;
   tr.innerHTML = `<td class="num">${ev.time.toFixed(3)}</td><td>${esc(ev.last)}</td><td>${esc(ev.at)}</td>` +
     `<td><span class="swatch" style="background:${drop ? 'var(--bad)' : KIND_COLOR[pduKind(d)]}"></span>${pduType(d)}</td>`;
   tr.addEventListener('click', () => openPdu(ev));
@@ -374,6 +416,9 @@ function animate(t) {
   return new Promise((resolve) => {
     const A = byId[t.from], B = byId[t.to];
     const d = decode(t.frame);
+    t.text = narrate(t, d);
+    $('narration').textContent = t.text;
+    $('narration').hidden = false;
     const g = document.createElementNS(NS, 'g');
     g.setAttribute('class', 'envelope');
     const color = KIND_COLOR[pduKind(d)];
@@ -404,7 +449,9 @@ function openWin(key, title, width) {
   el.setAttribute('aria-label', title);
   el.style.width = Math.min(width, innerWidth - 16) + 'px';
   el.style.left = Math.max(8, Math.min(innerWidth - width - 8, 140 + cascade * 28)) + 'px';
-  el.style.top = Math.max(8, 90 + cascade * 28) + 'px';
+  const top = Math.max(8, 90 + cascade * 28);
+  el.style.top = top + 'px';
+  el.style.maxHeight = Math.max(240, innerHeight - top - 8) + 'px';
   cascade = (cascade + 1) % 6;
   el.style.zIndex = ++zTop;
   el.innerHTML = `<div class="win-title"><h3>${esc(title)}</h3><button class="win-close" aria-label="Cerrar">✕</button></div><div class="win-tabs" role="tablist" hidden></div><div class="win-body"></div>`;
@@ -519,7 +566,7 @@ function renderCode(dev, body) {
   ta.addEventListener('scroll', () => { gutter.scrollTop = ta.scrollTop; });
   body.querySelectorAll('.files button').forEach((b) => b.addEventListener('click', () => { dev.openFile = b.dataset.f; renderCode(dev, body); }));
   if (!editable) return;
-  ta.addEventListener('input', () => { dev.code = ta.value; store.set('stunlab:' + dev.id, dev.code); lines(); dirtyMsg(); });
+  ta.addEventListener('input', () => { dev.code = ta.value; saveCode(dev); lines(); dirtyMsg(); });
   ta.addEventListener('keydown', (e) => {
     if (e.key === 'Tab') {
       e.preventDefault();
@@ -597,6 +644,7 @@ function pduOsi(ev) {
   const l4 = d.udp ? `UDP, puerto origen ${d.udp.sport}, destino ${d.udp.dport}<br><span class="muted small">Longitud ${d.udp.len}, suma ${hex(d.udp.csum, 4)} ${d.udp.csumOk ? '(correcta)' : '(INCORRECTA)'}</span>` : '—';
   const l3 = d.ok ? `IPv4, origen ${d.ip.src}, destino ${d.ip.dst}<br><span class="muted small">TTL ${d.ip.ttl}, suma ${hex(d.ip.csum, 4)} ${d.ip.csumOk ? '(correcta)' : '(INCORRECTA)'}</span>` : 'Trama no IPv4';
   return `<p class="muted">De ${esc(ev.last)} (${ev.fromIface}) a ${esc(ev.at)} (${ev.atIface}), en el segundo ${ev.time.toFixed(3)}.${ev.note ? ' <b style="color:var(--bad)">' + esc(ev.note) + '.</b>' : ''}</p>
+    ${ev.text ? `<p>${esc(ev.text)}</p>` : ''}
     <div class="layers">
       <ol>
         <li><b>Capa 7</b> ${l7}</li>
@@ -670,6 +718,64 @@ function pduBytes(ev) {
   return `<p class="muted small legend"><span><i class="sw-ip"></i>Cabecera IP</span><span><i class="sw-udp"></i>Cabecera UDP</span><span><i class="sw-app"></i>Datos (STUN)</span><span>${f.length} bytes</span></p><pre class="hex">${rows.join('\n')}</pre>`;
 }
 
+/* ------------------------------------------------------- captura .pcap */
+/* Formato libpcap clásico con LINKTYPE_RAW (101): cada registro es un datagrama IPv4 */
+function buildPcap(recs) {
+  const size = 24 + recs.reduce((n, r) => n + 16 + r.frame.length, 0);
+  const buf = new ArrayBuffer(size), dv = new DataView(buf), u8 = new Uint8Array(buf);
+  dv.setUint32(0, 0xa1b2c3d4, true); dv.setUint16(4, 2, true); dv.setUint16(6, 4, true);
+  dv.setUint32(16, 65535, true); dv.setUint32(20, 101, true);
+  let o = 24;
+  for (const r of recs) {
+    dv.setUint32(o, Math.floor(r.wall / 1000), true); dv.setUint32(o + 4, (r.wall % 1000) * 1000, true);
+    dv.setUint32(o + 8, r.frame.length, true); dv.setUint32(o + 12, r.frame.length, true);
+    u8.set(r.frame, o + 16); o += 16 + r.frame.length;
+  }
+  return buf;
+}
+function exportPcap() {
+  const which = $('selLink').value;
+  const recs = capture.filter((c) => which === 'all' || String(c.link) === which);
+  if (!recs.length) { $('pcapMsg').textContent = 'No hay datagramas capturados en ese enlace. Ejecuta el cliente primero.'; return; }
+  const buf = buildPcap(recs);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.tcpdump.pcap' }));
+  a.download = `stun-${which === 'all' ? 'todos-los-enlaces' : ['lan', 'wan', 'servidor1', 'servidor2'][which]}.pcap`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  $('pcapMsg').textContent = `${recs.length} datagramas exportados. Ábrelos con Wireshark.`;
+}
+
+/* ------------------------------------------------------------- escenarios */
+const SCENARIOS = {
+  'full-cone': { nat: 'full', label: 'NAT full cone' },
+  'restricted-cone': { nat: 'restricted', label: 'NAT restricted cone' },
+  'port-restricted': { nat: 'port', label: 'NAT port-restricted cone' },
+  'simetrico': { nat: 'symmetric', label: 'NAT simétrico' },
+  'paso-a-paso': { nat: 'full', sim: true, label: 'Modo simulación paso a paso' },
+  'checksum-roto': { nat: 'full', broken: true, label: 'Router con un error: no recalcula la suma UDP' },
+};
+const BROKEN_FROM = 'udp[6:8] = struct.pack("!H", checksum(bytes(pseudo + udp)) or 0xFFFF)';
+const BROKEN_TO = 'udp[6:8] = packet[ihl + 6:ihl + 8]   # ERROR: conserva la suma antigua';
+
+function applyScenario(name, running) {
+  const sc = SCENARIOS[name];
+  if (!sc) return false;
+  const nat = byId.nat;
+  let code = originalCode(nat).replace(/^(NAT_TYPE\s*=\s*)"\w+"/m, `$1"${sc.nat}"`);
+  if (sc.broken) code = code.replace(BROKEN_FROM, BROKEN_TO);
+  nat.code = code; nat.lastRunCode = code;
+  store.del('stunlab:nat');
+  for (const d of DEVICES) if (d !== nat) { d.code = originalCode(d); d.lastRunCode = d.code; store.del('stunlab:' + d.id); }
+  syncNatSelects();
+  setMode(sc.sim ? 'simulation' : 'realtime');
+  termAppend(nat, 'sys', `Escenario: ${sc.label}.`);
+  const w = wins.get('dev:nat');
+  if (w && nat.tab === 'code') renderDevice(nat, w);
+  if (running) restartAll();
+  return true;
+}
+
 /* ------------------------------------------------------------- acerca de */
 function openAbout() {
   const w = openWin('about', 'Cómo funciona el laboratorio', 640);
@@ -683,7 +789,17 @@ function openAbout() {
       <li><b>Cables e Internet.</b> El navegador no puede enviar UDP real, así que los cables y el router de Internet son la única parte implementada por la página: entregan los bytes al equipo del otro extremo y, en Internet, decrementan el TTL.</li>
       <li><b>Modo simulación.</b> Retiene cada datagrama en el cable hasta que pulsas Avanzar o Reproducir. Mientras tanto se congela el reloj de los equipos, para que los temporizadores de los programas no venzan.</li>
     </ul>
-    <p>Prueba a ejecutar el cliente con cada tipo de NAT. Después modifica, por ejemplo, la función <span class="mono">rewrite</span> del router para que no recalcule la suma UDP: los servidores descartarán los datagramas y el cliente se quedará sin respuesta.</p>`;
+    <h4>Escenarios para clase</h4>
+    <p>Cada enlace deja la red preparada. Puedes compartirlos o abrirlos durante la explicación.</p>
+    <ul>${Object.entries(SCENARIOS).map(([k, v]) => `<li><a href="#${k}">${esc(v.label)}</a></li>`).join('')}</ul>
+    <h4>Una demostración de 10 minutos</h4>
+    <ul>
+      <li>Abre <a href="#paso-a-paso">el modo paso a paso</a>, pide a la clase que prediga qué IP y puerto verá el servidor y pulsa Ejecutar cliente STUN.</li>
+      <li>Avanza salto a salto leyendo la explicación de cada uno. Abre el datagrama antes y después del router para ver la traducción.</li>
+      <li>Repite con <a href="#simetrico">el NAT simétrico</a>: los dos servidores ven puertos distintos y el cliente lo detecta.</li>
+      <li>Termina con <a href="#checksum-roto">el router con un error</a> y busca en el terminal del servidor por qué no llega ninguna respuesta.</li>
+    </ul>
+    <p>Con Descargar captura obtienes un fichero .pcap del enlace que elijas. Wireshark lo abre y decodifica STUN igual que una captura real.</p>`;
 }
 
 /* ------------------------------------------------------ barra y controles */
@@ -701,7 +817,7 @@ function changeNatSetting(name, value) {
   const re = new RegExp(`^(${name}\\s*=\\s*)"\\w+"`, 'm');
   if (!re.test(nat.code)) { termAppend(nat, 'stderr', `No encuentro la línea ${name} = "..." en nat.py; cámbiala a mano.`); return; }
   nat.code = nat.code.replace(re, `$1"${value}"`);
-  store.set('stunlab:nat', nat.code);
+  saveCode(nat);
   nat.lastRunCode = nat.code;
   const w = wins.get('dev:nat');
   if (w && nat.tab === 'code') renderDevice(nat, w);
@@ -735,7 +851,7 @@ function setMode(m) {
   mode = m;
   $('modeRealtime').setAttribute('aria-selected', m === 'realtime');
   $('modeSim').setAttribute('aria-selected', m === 'simulation');
-  if (m === 'realtime') playing = false;
+  if (m === 'realtime') { playing = false; $('narration').hidden = true; }
   pump();
 }
 
@@ -765,12 +881,15 @@ async function main() {
     return;
   }
   const names = ['stun_client.py', 'stun_server.py', 'nat.py', ...SYS_FILES];
-  await Promise.all(names.map(async (n) => { SRC[n] = await (await fetch('/py/' + n, { cache: 'no-cache' })).text(); }));
+  await Promise.all(names.map(async (n) => { SRC[n] = await (await fetch((SYS_FILES.includes(n) ? '/py/sistema/' : '/py/') + n, { cache: 'no-cache' })).text(); }));
   for (const dev of DEVICES) {
     dev.term = [];
-    dev.code = store.get('stunlab:' + dev.id) || originalCode(dev);
+    const saved = loadCode(dev);
+    dev.code = saved || originalCode(dev);
     dev.lastRunCode = dev.code;
+    if (saved && saved !== originalCode(dev)) termAppend(dev, 'sys', 'Este equipo usa código modificado guardado en este navegador. Pulsa Restaurar original en Programación para volver al código del trabajo.');
   }
+  applyScenario(location.hash.slice(1), false);
   syncNatSelects();
   spawn(byId.nat);
   updateToolbar();
@@ -779,14 +898,23 @@ async function main() {
 
 $('btnClient').addEventListener('click', () => { const pc = byId.pc; pc.tab = 'terminal'; openDevice(pc); pc.lastRunCode = pc.code; runProgram(pc); });
 $('btnRestart').addEventListener('click', restartAll);
-$('selNat').addEventListener('change', (e) => changeNatSetting('NAT_TYPE', e.target.value));
+$('selNat').addEventListener('change', (e) => {
+  changeNatSetting('NAT_TYPE', e.target.value);
+  const name = Object.keys(SCENARIOS).find((k) => SCENARIOS[k].nat === e.target.value && !SCENARIOS[k].sim && !SCENARIOS[k].broken);
+  history.replaceState(null, '', name ? '#' + name : location.pathname);
+});
 $('selAlloc').addEventListener('change', (e) => changeNatSetting('PORT_ALLOCATION', e.target.value));
 $('btnAbout').addEventListener('click', openAbout);
 $('modeRealtime').addEventListener('click', () => setMode('realtime'));
 $('modeSim').addEventListener('click', () => setMode('simulation'));
 $('btnPlay').addEventListener('click', () => { playing = !playing; pump(); });
 $('btnStep').addEventListener('click', () => { stepOnce = true; pump(); });
-$('btnReset').addEventListener('click', () => { events.length = 0; $('evBody').innerHTML = ''; $('evCount').textContent = '0 eventos'; });
+$('btnReset').addEventListener('click', () => { events.length = 0; capture.length = 0; $('evBody').innerHTML = ''; $('evCount').textContent = '0 eventos'; $('pcapMsg').textContent = ''; });
+$('btnPcap').addEventListener('click', exportPcap);
+addEventListener('hashchange', () => {
+  const ready = DEVICES.every((d) => d.status && d.status !== 'booting');
+  applyScenario(location.hash.slice(1), ready);
+});
 
 main();
 })();

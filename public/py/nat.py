@@ -16,7 +16,6 @@ PORT_ALLOCATION = "sequential"  # sequential | random | preserve
 
 LAN, WAN = "eth0", "eth1"
 WAN_IP = interfaces()[WAN]
-LAN_PREFIX = "192.168.1."
 
 mappings = []                # tabla de traducciones
 next_port = 40000
