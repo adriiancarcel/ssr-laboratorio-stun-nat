@@ -3,6 +3,12 @@
   "private": true,
   "version": "1.0.0",
   "description": "Laboratorio virtual de STUN y NAT - Sistemas y Servicios en Red (ETSINF, UPV)",
-  "scripts": { "build": "node build.js" },
-  "dependencies": { "pyodide": "0.26.4" }
+  "scripts": {
+    "build": "node build.js"
+  },
+  "dependencies": {
+    "pyodide": "0.26.4",
+    "@fontsource/atkinson-hyperlegible": "^5.0.0",
+    "@fontsource/fira-mono": "^5.0.0"
+  }
 }

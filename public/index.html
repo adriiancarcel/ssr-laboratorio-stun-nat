@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Laboratorio STUN y NAT · SSR · UPV</title>
+<title>Laboratorio STUN y NAT (SSR, UPV)</title>
 <meta name="description" content="Laboratorio virtual del servicio STUN: cliente, router NAT y dos servidores ejecutando código Python real. Sistemas y Servicios en Red, ETSINF, Universitat Politècnica de València.">
 <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
@@ -16,8 +17,13 @@
   </div>
   <div class="titles">
     <h1>Laboratorio virtual de STUN y NAT</h1>
-    <p>Sistemas y Servicios en Red · Grado en Ingeniería Informática · Curso 2026-2027</p>
-    <p>Trabajo 8: servicio STUN para detectar la IP pública y el tipo de NAT · <span id="authors">Autores: Adrián Cárcel Hernández</span></p>
+    <p class="course">Sistemas y Servicios en Red, Grado en Ingeniería Informática, curso 2026-2027</p>
+    <p class="course">Trabajo 8: servicio STUN para conocer la IP pública y el tipo de NAT</p>
+  </div>
+  <div class="authors">
+    <p>Autores</p>
+    <p>Adrián Cárcel Hernández</p>
+    <p>Raúl Ruiz Moratalla</p>
   </div>
 </header>
 
@@ -76,7 +82,7 @@
 </main>
 
 <footer class="statusbar">
-  <span>Tiempo de red: <b id="clock" class="mono">00:00:00.0</b></span>
+  <span>Tiempo de red: <b id="clock">00:00:00.0</b></span>
   <span id="bootStatus">Arrancando equipos…</span>
   <span class="grow"></span>
   <div class="modetabs" role="tablist" aria-label="Modo">

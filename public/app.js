@@ -162,7 +162,7 @@ function spawn(dev) {
 function onWorkerMessage(dev, m) {
   if (m.type === 'ready') {
     dev.pyVersion = m.version;
-    termAppend(dev, 'sys', `${dev.name} arrancado · intérprete Python de Pyodide ${m.version}`);
+    termAppend(dev, 'sys', `${dev.name} arrancado con el intérprete Python de Pyodide ${m.version}`);
     setStatus(dev, 'idle');
     onBoot(dev);
     if (dev.autorun) runProgram(dev);
@@ -352,7 +352,7 @@ function renderTopo() {
     }
   }
   for (const d of [...DEVICES, INET]) {
-    const ips = d.interfaces ? d.interfaces.map((i) => i.ip).join(' · ') : 'red pública';
+    const ips = d.interfaces ? d.interfaces.map((i) => i.ip).join(', ') : 'red pública';
     const st = d.status ? `<text class="dev-state ${d.status}" x="0" y="${d.kind === 'cloud' ? 62 : 74}">${STATE_LABEL[d.status] || ''}</text>` : '';
     const label = d.kind === 'cloud'
       ? `<text class="dev-name" x="0" y="5">${d.name}</text>`
@@ -470,12 +470,12 @@ function renderDevice(dev, w) {
 }
 
 function renderConfig(dev, body) {
-  const rows = dev.interfaces.map((i) => `<tr><td class="mono">${i.name}</td><td class="mono">${i.ip}</td><td class="mono">${i.mask}</td></tr>`).join('');
+  const rows = dev.interfaces.map((i) => `<tr><td>${i.name}</td><td class="num">${i.ip}</td><td class="num">${i.mask}</td></tr>`).join('');
   body.innerHTML = `
-    <p class="section-title">Interfaces</p>
+    <h4>Interfaces</h4>
     <table class="kv"><tr><th>Interfaz</th><th>Dirección IPv4</th><th>Máscara</th></tr>${rows}</table>
     <table class="kv">
-      <tr><th>Puerta de enlace</th><td class="mono">${dev.gateway || '—'}</td></tr>
+      <tr><th>Puerta de enlace</th><td>${dev.gateway || 'Ninguna'}</td></tr>
       <tr><th>Programa</th><td class="mono">${dev.program}</td></tr>
       <tr><th>Proceso</th><td>${esc(stateText(dev))}</td></tr>
       <tr><th>Intérprete</th><td>${dev.pyVersion ? 'Pyodide ' + esc(dev.pyVersion) + ' (CPython compilado a WebAssembly)' : '—'}</td></tr>
@@ -492,9 +492,9 @@ function renderCode(dev, body) {
   body.innerHTML = `
     <div class="prog">
       <nav class="files" aria-label="Ficheros">
-        <div class="grp">Programa</div>
+        <div class="grp">Programa del equipo</div>
         <button data-f="${dev.program}" aria-current="${dev.openFile === dev.program}">${dev.program}</button>
-        <div class="grp">Sistema</div>
+        <div class="grp">Módulos del sistema</div>
         ${files.slice(1).map((f) => `<button data-f="${f}" aria-current="${dev.openFile === f}">${f}</button>`).join('')}
       </nav>
       <div class="editor-wrap">
@@ -594,9 +594,9 @@ function openPdu(ev) {
 function pduOsi(ev) {
   const d = ev.d;
   const l7 = d.stun ? `STUN ${d.stun.name}<br><span class="muted small">Transaction ID ${d.stun.txid}${d.stun.attrs.map((a) => `<br>${a.name}${a.desc ? ': ' + a.desc : ''}`).join('')}</span>` : 'Datos de aplicación';
-  const l4 = d.udp ? `UDP · puerto origen ${d.udp.sport}, destino ${d.udp.dport}<br><span class="muted small">Longitud ${d.udp.len} · suma ${hex(d.udp.csum, 4)} ${d.udp.csumOk ? '(correcta)' : '(INCORRECTA)'}</span>` : '—';
-  const l3 = d.ok ? `IPv4 · origen ${d.ip.src}, destino ${d.ip.dst}<br><span class="muted small">TTL ${d.ip.ttl} · suma ${hex(d.ip.csum, 4)} ${d.ip.csumOk ? '(correcta)' : '(INCORRECTA)'}</span>` : 'Trama no IPv4';
-  return `<p class="muted">${esc(ev.last)} (${ev.fromIface}) → ${esc(ev.at)} (${ev.atIface}) · tiempo ${ev.time.toFixed(3)} s${ev.note ? ' · <b style="color:var(--bad)">' + esc(ev.note) + '</b>' : ''}</p>
+  const l4 = d.udp ? `UDP, puerto origen ${d.udp.sport}, destino ${d.udp.dport}<br><span class="muted small">Longitud ${d.udp.len}, suma ${hex(d.udp.csum, 4)} ${d.udp.csumOk ? '(correcta)' : '(INCORRECTA)'}</span>` : '—';
+  const l3 = d.ok ? `IPv4, origen ${d.ip.src}, destino ${d.ip.dst}<br><span class="muted small">TTL ${d.ip.ttl}, suma ${hex(d.ip.csum, 4)} ${d.ip.csumOk ? '(correcta)' : '(INCORRECTA)'}</span>` : 'Trama no IPv4';
+  return `<p class="muted">De ${esc(ev.last)} (${ev.fromIface}) a ${esc(ev.at)} (${ev.atIface}), en el segundo ${ev.time.toFixed(3)}.${ev.note ? ' <b style="color:var(--bad)">' + esc(ev.note) + '.</b>' : ''}</p>
     <div class="layers">
       <ol>
         <li><b>Capa 7</b> ${l7}</li>
@@ -621,20 +621,20 @@ function pduDetail(ev) {
   if (!d.ok) return '<p>Trama no IPv4.</p>';
   const ruler = `<div class="bits">${Array.from({ length: 32 }, (_, i) => `<span>${i % 4 === 0 ? i : ''}</span>`).join('')}</div>`;
   const ip = d.ip;
-  let html = `<p class="section-title">IPv4 (RFC 791)</p>${ruler}<div class="hdr">
+  let html = `<h4>IPv4 (RFC 791)</h4>${ruler}<div class="hdr">
     ${cell(4, 'Versión', ip.version)}${cell(4, 'IHL', ip.ihl / 4)}${cell(8, 'DSCP/ECN', hex(ip.tos, 2))}${cell(16, 'Longitud total', ip.total)}
     ${cell(16, 'Identificación', hex(ip.id, 4))}${cell(3, 'Flags', ip.flags === 2 ? 'DF' : ip.flags)}${cell(13, 'Desplaz.', ip.frag)}
     ${cell(8, 'TTL', ip.ttl)}${cell(8, 'Protocolo', ip.proto === 17 ? '17 (UDP)' : ip.proto)}${cell(16, 'Suma de comprobación', hex(ip.csum, 4) + (ip.csumOk ? ' ✓' : ' ✗'), ip.csumOk ? '' : 'bad')}
     ${cell(32, 'Dirección de origen', ip.src, 'chg')}${cell(32, 'Dirección de destino', ip.dst, 'chg')}</div>`;
   if (d.udp) {
     const u = d.udp;
-    html += `<p class="section-title">UDP (RFC 768)</p><div class="hdr">
+    html += `<h4>UDP (RFC 768)</h4><div class="hdr">
       ${cell(16, 'Puerto origen', u.sport, 'chg')}${cell(16, 'Puerto destino', u.dport, 'chg')}
       ${cell(16, 'Longitud', u.len)}${cell(16, 'Suma de comprobación', hex(u.csum, 4) + (u.csumOk ? ' ✓' : ' ✗'), u.csumOk ? '' : 'bad')}</div>`;
   }
   if (d.stun) {
     const s = d.stun;
-    html += `<p class="section-title">STUN (RFC 5389)</p><div class="hdr">
+    html += `<h4>STUN (RFC 5389)</h4><div class="hdr">
       ${cell(2, '00', '0')}${cell(14, 'Tipo de mensaje', `${hex(s.type, 4)} ${s.name}`)}${cell(16, 'Longitud', s.len)}
       ${cell(32, 'Magic cookie', '0x2112a442')}${cell(32, 'Transaction ID (96 bits)', s.txid)}`;
     for (const a of s.attrs) {
@@ -667,7 +667,7 @@ function pduBytes(ev) {
     }
     rows.push(`${i.toString(16).padStart(4, '0')}  ${cells.join(' ')}`);
   }
-  return `<p class="muted small"><span class="hex"><span class="h-ip">■</span></span> cabecera IP · <span style="color:#8a6d1f">■</span> cabecera UDP · <span style="color:var(--req)">■</span> datos (STUN) · ${f.length} bytes</p><pre class="hex">${rows.join('\n')}</pre>`;
+  return `<p class="muted small legend"><span><i class="sw-ip"></i>Cabecera IP</span><span><i class="sw-udp"></i>Cabecera UDP</span><span><i class="sw-app"></i>Datos (STUN)</span><span>${f.length} bytes</span></p><pre class="hex">${rows.join('\n')}</pre>`;
 }
 
 /* ------------------------------------------------------------- acerca de */
@@ -718,7 +718,7 @@ function updateToolbar() {
   const ver = DEVICES.find((d) => d.pyVersion);
   $('bootStatus').textContent = up < DEVICES.length
     ? `Arrancando equipos… ${up}/${DEVICES.length} (la primera vez se descarga el intérprete, unos 10 MB)`
-    : `${up} equipos encendidos · Pyodide ${ver ? ver.pyVersion : ''}`;
+    : `${up} equipos encendidos con Pyodide ${ver ? ver.pyVersion : ''}`;
 }
 
 function updateSimButtons() {

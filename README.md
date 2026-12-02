@@ -2,7 +2,7 @@
 
 Trabajo 8 de **Sistemas y Servicios en Red** (Grado en Ingeniería Informática, ETSINF, Universitat Politècnica de València, curso 2026-2027): servicio STUN que permite a un equipo detrás de un NAT conocer su IP pública y el tipo de NAT.
 
-Autores: Adrián Cárcel Hernández.
+Autores: Adrián Cárcel Hernández y Raúl Ruiz Moratalla.
 
 ## Qué contiene
 
