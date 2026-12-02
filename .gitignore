@@ -1,0 +1,4 @@
+node_modules/
+public/pyodide/
+.vercel/
+__pycache__/

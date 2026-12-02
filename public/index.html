@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laboratorio STUN y NAT · SSR · UPV</title>
+<meta name="description" content="Laboratorio virtual del servicio STUN: cliente, router NAT y dos servidores ejecutando código Python real. Sistemas y Servicios en Red, ETSINF, Universitat Politècnica de València.">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="logos">
+    <img src="/img/logo-upv.svg" alt="Universitat Politècnica de València" class="logo-upv">
+    <img src="/img/logo-etsinf.svg" alt="Escola Tècnica Superior d'Enginyeria Informàtica" class="logo-etsinf">
+  </div>
+  <div class="titles">
+    <h1>Laboratorio virtual de STUN y NAT</h1>
+    <p>Sistemas y Servicios en Red · Grado en Ingeniería Informática · Curso 2026-2027</p>
+    <p>Trabajo 8: servicio STUN para detectar la IP pública y el tipo de NAT · <span id="authors">Autores: Adrián Cárcel Hernández</span></p>
+  </div>
+</header>
+
+<div class="toolbar" role="toolbar" aria-label="Acciones">
+  <button id="btnClient" class="primary" disabled>Ejecutar cliente STUN</button>
+  <button id="btnRestart" disabled>Reiniciar equipos</button>
+  <span class="sep"></span>
+  <label for="selNat">Tipo de NAT</label>
+  <select id="selNat" disabled>
+    <option value="full">Full cone</option>
+    <option value="restricted">Restricted cone</option>
+    <option value="port">Port-restricted cone</option>
+    <option value="symmetric">Simétrico</option>
+  </select>
+  <label for="selAlloc">Puertos</label>
+  <select id="selAlloc" disabled>
+    <option value="sequential">Secuencial</option>
+    <option value="random">Aleatorio</option>
+    <option value="preserve">Conservar</option>
+  </select>
+  <span class="grow"></span>
+  <button id="btnAbout">Cómo funciona</button>
+</div>
+
+<div id="banner" class="banner" hidden></div>
+
+<main class="layout">
+  <section class="workspace" aria-label="Espacio de trabajo lógico">
+    <div class="ws-tab">Lógico</div>
+    <svg id="topo" viewBox="0 0 1000 560" role="img" aria-label="Topología: PC, router NAT, Internet y dos servidores STUN"></svg>
+    <p class="hint">Haz clic en un equipo para ver su configuración, su código y su terminal.</p>
+  </section>
+
+  <aside class="simpanel" aria-label="Lista de eventos">
+    <div class="sp-head">
+      <h2>Lista de eventos</h2>
+      <span id="evCount" class="muted">0 eventos</span>
+    </div>
+    <div class="sp-table">
+      <table>
+        <thead><tr><th>Tiempo (s)</th><th>Último equipo</th><th>En equipo</th><th>Tipo</th></tr></thead>
+        <tbody id="evBody"></tbody>
+      </table>
+    </div>
+    <div class="sp-controls">
+      <div class="playback">
+        <button id="btnReset" title="Borrar la lista de eventos">Borrar lista</button>
+        <button id="btnPlay" disabled>Reproducir</button>
+        <button id="btnStep" disabled>Capturar / Avanzar</button>
+      </div>
+      <label for="speed" class="speedlabel">Velocidad de reproducción</label>
+      <input id="speed" type="range" min="0.5" max="4" step="0.5" value="1">
+      <p id="simNote" class="muted small">En tiempo real los datagramas se entregan al instante. Cambia a Simulación para seguirlos salto a salto.</p>
+    </div>
+  </aside>
+</main>
+
+<footer class="statusbar">
+  <span>Tiempo de red: <b id="clock" class="mono">00:00:00.0</b></span>
+  <span id="bootStatus">Arrancando equipos…</span>
+  <span class="grow"></span>
+  <div class="modetabs" role="tablist" aria-label="Modo">
+    <button id="modeRealtime" role="tab" aria-selected="true">Tiempo real</button>
+    <button id="modeSim" role="tab" aria-selected="false">Simulación</button>
+  </div>
+</footer>
+
+<div id="windows"></div>
+<script src="/app.js"></script>
+</body>
+</html>
