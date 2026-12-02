@@ -1,0 +1,683 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Memoria del trabajo 8 de Sistemas y Servicios en Red (ETSINF, UPV)
+% Plantilla: tfgetsinf.cls (plantilla oficial de la ETSINF)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\documentclass[11pt,spanish,listoffigures,listoftables]{tfgetsinf}
+
+\usepackage[utf8]{inputenc}
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=cyan}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Paquetes y definiciones propias
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage{amssymb}
+\usepackage{xurl}        % permite cortar las URL largas
+\setlength{\emergencystretch}{2em}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,babel} % babel: flechas con el español activo
+
+% Es un trabajo de asignatura, no un TFG: se adaptan los textos de la portada
+\addto\captionsspanish{%
+  \renewcommand{\tfgname}{Trabajo voluntario, tema 8}%
+  \renewcommand{\authorname}{Autores}%
+  \renewcommand{\tutorname}{Asignatura}%
+  \renewcommand{\lstlistingname}{Listado}%
+  \renewcommand{\lstlistlistingname}{Índice de listados}}
+
+% Listados en Python con caracteres acentuados en los comentarios
+\lstset{captionpos=t, language=Python, basicstyle=\ttfamily\footnotesize, numberstyle=\tiny\color{gray},
+  columns=fullflexible, keepspaces=true, tabsize=4, upquote=true,
+  morekeywords={self,True,False,None},
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1
+           {Á}{{\'A}}1 {—}{{---}}1 {→}{{$\rightarrow$}}1 {✓}{{$\checkmark$}}1
+           {✗}{{x}}1 {✕}{{x}}1 {…}{{...}}1}
+\lstdefinelanguage{JavaScript}{
+  keywords={const,let,var,function,return,if,else,for,while,new,class,try,catch,throw,async,await,typeof,of,in,break,continue,switch,case,default,true,false,null,undefined},
+  sensitive=true, comment=[l]{//}, morecomment=[s]{/*}{*/},
+  morestring=[b]', morestring=[b]", morestring=[b]`}
+
+% El entorno abstract de la plantilla decide si imprimir los índices con
+% \iflanguage{english}, que falla si no hay patrones de guionado para los
+% otros idiomas. Aquí se compara el nombre del idioma directamente.
+\makeatletter
+\renewenvironment{abstract}[1][catalan]{%
+  \begingroup\def\abs@lang{#1}%
+  \selectlanguage{#1}\addvspace{\baselineskip}\par\hfill
+  {\sffamily\bfseries\Huge\abstractname}\smallskip\par}{%
+  \par\nopagebreak\noindent\textbf{\keywordsname:} \keywords\vspace*{3pt}\hrule
+  \def\abs@en{english}%
+  \ifx\abs@lang\abs@en\endgroup\makeindexes\else\endgroup\par\vspace{\stretch{1}}\fi}
+\makeatother
+
+\newcommand{\web}{\url{https://ssr-laboratorio-stun-nat.vercel.app}}
+\newcommand{\repo}{\url{https://github.com/adriiancarcel/ssr-laboratorio-stun-nat}}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Datos del trabajo
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\title{Servicio STUN para detectar la IP pública\\
+       y el tipo de NAT: laboratorio virtual}
+\author{Adrián Cárcel Hernández\\Raúl Ruiz Moratalla}
+\tutor{Sistemas y Servicios en Red}
+\curs{2026-2027}
+
+\keywords{STUN, NAT, RFC 5389, RFC 4787, laboratori virtual, Python, WebAssembly} % Valencià
+         {STUN, NAT, RFC 5389, RFC 4787, laboratorio virtual, Python, WebAssembly} % Castellano
+         {STUN, NAT, RFC 5389, RFC 4787, virtual lab, Python, WebAssembly}        % English
+
+\begin{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Resúmenes
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{abstract}
+Aquest treball implementa un servei STUN bàsic amb el qual un equip situat darrere d'un NAT pot conéixer la seua adreça IP pública i el tipus de NAT que té davant. El servidor està repartit en dues màquines: el client els envia peticions des del mateix port local i compara el port públic que veu cadascun. Si coincideix, el NAT fa una assignació independent de la destinació (EIM); si no, és simètric. Amb les proves de canvi d'adreça i de port de l'RFC 3489, el client distingeix també els NAT \emph{full cone}, \emph{restricted cone} i \emph{port-restricted cone}.
+
+Com que no disposàvem de dos servidors amb IP pública, hem construït un laboratori web publicat a Vercel. Cada equip (client, router NAT i dos servidors) és un procés del navegador amb el seu propi intèrpret de Python (Pyodide) i executa codi real que es pot llegir i modificar. Els datagrames que viatgen entre els equips són bytes IPv4 i UDP complets, amb les seues sumes de comprovació. La interfície s'inspira en Cisco Packet Tracer, i inclou mode simulació pas a pas, inspecció de cada PDU per capes, escenaris enllaçables per a classe i exportació de captures \texttt{.pcap} per a Wireshark. El mateix servidor i el mateix client funcionen sense canvis amb \emph{sockets} reals de Linux.
+\end{abstract}
+
+\begin{abstract}[spanish]
+Este trabajo implementa un servicio STUN básico con el que un equipo situado detrás de un NAT puede conocer su dirección IP pública y el tipo de NAT que tiene delante. El servidor está repartido en dos máquinas: el cliente les envía peticiones desde el mismo puerto local y compara el puerto público que ve cada una. Si coincide, el NAT hace un mapeo independiente del destino (EIM); si no, es simétrico. Con las pruebas de cambio de dirección y de puerto del RFC 3489, el cliente distingue además los NAT \emph{full cone}, \emph{restricted cone} y \emph{port-restricted cone}.
+
+Como no disponíamos de dos servidores con IP pública, hemos construido un laboratorio web publicado en Vercel. Cada equipo (cliente, router NAT y dos servidores) es un proceso del navegador con su propio intérprete de Python (Pyodide) y ejecuta código real que se puede leer y modificar. Los datagramas que viajan entre los equipos son bytes IPv4 y UDP completos, con sus sumas de comprobación. La interfaz se inspira en Cisco Packet Tracer e incluye modo simulación paso a paso, inspección de cada PDU por capas, escenarios enlazables para clase y exportación de capturas \texttt{.pcap} para Wireshark. El mismo servidor y el mismo cliente funcionan sin cambios con \emph{sockets} reales de Linux.
+\end{abstract}
+
+\begin{abstract}[english]
+This work implements a basic STUN service that lets a host behind a NAT learn its public IP address and the type of NAT in front of it. The server is split across two machines: the client sends requests to both from the same local port and compares the public port each one observes. If the port is the same, the NAT uses endpoint-independent mapping (EIM); otherwise it is symmetric. With the change-address and change-port tests of RFC 3489, the client also tells full cone, restricted cone and port-restricted cone NATs apart.
+
+Since we did not have two servers with public IP addresses, we built a web lab hosted on Vercel. Each host (client, NAT router and two servers) is a browser process with its own Python interpreter (Pyodide) and runs real code that can be read and modified. The datagrams exchanged between hosts are complete IPv4 and UDP bytes, with their checksums. The interface is inspired by Cisco Packet Tracer and offers a step-by-step simulation mode, layer-by-layer PDU inspection, linkable classroom scenarios and \texttt{.pcap} capture export for Wireshark. The same server and client run unchanged on real Linux sockets.
+\end{abstract}
+
+\mainmatter
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Introducción}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Casi todos los equipos conectados a Internet desde una casa, una universidad o una red móvil usan una dirección privada y salen a Internet a través de un traductor de direcciones (NAT). El NAT resuelve la escasez de direcciones IPv4, pero rompe una suposición básica: el equipo ya no sabe con qué dirección y puerto lo ven los demás. Para una aplicación cliente-servidor clásica no importa, porque es el cliente quien inicia la comunicación. Para una red P2P, una llamada de voz sobre IP o una videoconferencia sí importa, porque cada par tiene que comunicar al otro una dirección en la que se le pueda alcanzar.
+
+El protocolo STUN (\emph{Session Traversal Utilities for NAT}) resuelve la primera parte del problema. El equipo envía una petición a un servidor situado en Internet, y el servidor le contesta con la dirección IP y el puerto de origen que ha visto, es decir, la dirección pública que el NAT le ha asignado. Si el equipo repite la consulta con dos servidores distintos desde el mismo puerto local, puede averiguar también cómo se comporta su NAT.
+
+\section{Motivación}
+
+El trabajo corresponde al tema 8 de la lista de trabajos propuestos de la asignatura:
+
+\begin{quote}\itshape
+Implementación de un servicio básico de STUN, que permita a un par de una red P2P (o en general a cualquier host) que esté detrás de un NAT obtener la dirección IP pública del propio host, y el tipo de NAT que tiene detrás. Para ello el servidor STUN tiene que distribuirse en dos máquinas, de forma que el cliente haga peticiones a ambas para observar si el puerto que se le asigna es el mismo en ambos casos, en cuyo caso sería un EIM-NAT.
+\end{quote}
+
+El enunciado pide dos máquinas con dirección pública. No las teníamos: la capa gratuita de Oracle Cloud no tenía capacidad cuando intentamos crear las instancias, y las demás opciones (Azure, AWS, Google Cloud) exigen tarjeta o dan créditos limitados. Las plataformas sencillas de alojamiento web, como Vercel, solo ejecutan funciones HTTP y no permiten abrir un puerto UDP. Esa limitación nos llevó a una idea más ambiciosa: construir un laboratorio en el navegador donde el servidor, el cliente y el propio NAT ejecutan código Python real, y que además pueda servir a los profesores para explicar STUN en clase.
+
+\section{Objetivos}
+
+\begin{itemize}
+  \item Implementar un servidor STUN conforme al formato de mensajes del RFC 5389, capaz de funcionar repartido en dos máquinas.
+  \item Implementar un cliente que obtenga la IP pública del equipo y detecte si el NAT hace un mapeo independiente del destino (EIM) o dependiente del destino (simétrico), como pide el enunciado.
+  \item Ampliar el cliente con las pruebas de cambio de dirección y puerto del RFC 3489 para distinguir los tres tipos de NAT con mapeo EIM.
+  \item Construir un entorno donde probar el servicio sin servidores propios: un laboratorio web con un router NAT configurable, publicado en Internet y usable desde cualquier navegador.
+  \item Que el código se ejecute de verdad: si se modifica y deja de ser correcto, la red debe dejar de funcionar.
+  \item Que el laboratorio sirva para la docencia: visualización paso a paso, inspección de paquetes y escenarios preparados.
+\end{itemize}
+
+\section{Estructura de la memoria}
+
+El capítulo~\ref{cap:fundamentos} resume los conceptos de NAT y el protocolo STUN. El capítulo~\ref{cap:diseno} explica las alternativas que consideramos y el diseño elegido. El capítulo~\ref{cap:implementacion} describe la implementación de los programas y del laboratorio, y el capítulo~\ref{cap:pruebas}, las pruebas realizadas. El capítulo~\ref{cap:conclusiones} recoge las conclusiones y el trabajo futuro. El apéndice~\ref{ap:instrucciones} contiene las instrucciones de uso, y el apéndice~\ref{ap:codigo}, el código de los programas.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Fundamentos}\label{cap:fundamentos}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Traducción de direcciones y puertos}
+
+Un router con NAPT (\emph{Network Address Port Translation}, RFC 3022~\cite{rfc3022}) conecta una red con direcciones privadas (RFC 1918) a Internet usando una sola dirección pública. Cuando un equipo interno envía un datagrama hacia fuera, el router sustituye la dirección y el puerto de origen por su dirección pública y un puerto que elige él, y anota la correspondencia en una tabla. Cuando llega la respuesta, consulta la tabla y deshace el cambio. Como modifica las cabeceras IP y UDP, el router tiene que recalcular las dos sumas de comprobación: la de la cabecera IP y la de UDP, que incluye una pseudocabecera con las direcciones IP.
+
+Desde fuera, el equipo interno solo es visible a través de la entrada de la tabla: la dirección pública y el puerto asignado. Esa pareja es lo que STUN permite descubrir.
+
+\section{Comportamientos de un NAT}
+
+No todos los NAT se comportan igual. El RFC 4787~\cite{rfc4787} describe su conducta con dos propiedades independientes.
+
+\paragraph{Mapeo.} Indica cuándo reutiliza el NAT una entrada de la tabla para el mismo origen interno:
+\begin{itemize}
+  \item \textbf{Independiente del destino} (EIM, \emph{Endpoint-Independent Mapping}): el mismo par IP:puerto interno recibe siempre el mismo puerto público, sea cual sea el destino.
+  \item \textbf{Dependiente de la dirección} o \textbf{de la dirección y el puerto} del destino: cada destino nuevo recibe un puerto público distinto. Es lo que se conoce como NAT simétrico.
+\end{itemize}
+
+\paragraph{Filtrado.} Indica qué datagramas entrantes deja pasar hacia una entrada de la tabla:
+\begin{itemize}
+  \item \textbf{Independiente del origen}: cualquier equipo de Internet puede enviar datos al puerto público.
+  \item \textbf{Dependiente de la dirección}: solo las IP a las que el equipo interno ha enviado algo.
+  \item \textbf{Dependiente de la dirección y el puerto}: solo los pares IP:puerto a los que ha enviado algo.
+\end{itemize}
+
+El RFC 3489~\cite{rfc3489}, la primera versión de STUN, usaba otra clasificación más antigua que combina ambas propiedades y que todavía es la más conocida. La tabla~\ref{tab:tipos-nat} muestra la correspondencia, que es la que implementa el router del laboratorio.
+
+\begin{table}[htb]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}lXX@{}}
+\toprule
+\textbf{Tipo (RFC 3489)} & \textbf{Mapeo (RFC 4787)} & \textbf{Filtrado (RFC 4787)} \\
+\midrule
+Full cone            & Independiente del destino & Independiente del origen \\
+Restricted cone      & Independiente del destino & Dependiente de la dirección \\
+Port-restricted cone & Independiente del destino & Dependiente de la dirección y el puerto \\
+Simétrico            & Dependiente del destino   & Dependiente de la dirección y el puerto \\
+\bottomrule
+\end{tabularx}
+\caption{Tipos clásicos de NAT y su equivalencia con los comportamientos del RFC 4787.}
+\label{tab:tipos-nat}
+\end{table}
+
+La distinción importa para las redes P2P. Con un mapeo EIM, la dirección pública que un equipo descubre con STUN sirve también para que otro par le envíe datos (con las técnicas de perforación de NAT del RFC 5128~\cite{rfc5128}). Con un NAT simétrico, esa dirección solo vale para el tráfico con el servidor STUN, y hace falta un relé como TURN.
+
+\section{El protocolo STUN}
+
+STUN se definió en el RFC 3489 (2003), se rehízo en el RFC 5389~\cite{rfc5389} (2008) y se actualizó en el RFC 8489~\cite{rfc8489} (2020). Las versiones modernas conservan el formato de 2008, que es el que usamos. Los mensajes viajan normalmente sobre UDP, al puerto 3478.
+
+\subsection{Formato de los mensajes}
+
+Todo mensaje empieza con una cabecera de 20 bytes (figura~\ref{fig:cabecera}) seguida de atributos en formato tipo-longitud-valor:
+\begin{itemize}
+  \item Los dos primeros bits son siempre cero, lo que permite distinguir STUN de otros protocolos que comparten puerto.
+  \item El \textbf{tipo de mensaje} (14 bits) combina el método y la clase. El método \emph{Binding} con la clase petición vale \texttt{0x0001}, y con la clase respuesta correcta, \texttt{0x0101}.
+  \item La \textbf{longitud} indica los bytes de atributos que siguen a la cabecera.
+  \item La \textbf{\emph{magic cookie}} vale siempre \texttt{0x2112A442}.
+  \item El \textbf{identificador de transacción} (96 bits) es aleatorio. El cliente lo usa para asociar cada respuesta con su petición.
+\end{itemize}
+Cada atributo lleva un tipo de 16 bits, una longitud de 16 bits y un valor alineado a múltiplos de 4 bytes.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[x=0.38cm,y=0.9cm,font=\footnotesize]
+  \foreach \b in {0,4,...,28} \node[anchor=south] at (\b+0.5,0.05) {\b};
+  \node[anchor=south] at (31.5,0.05) {31};
+  \draw (0,0) rectangle (2,-1)   node[midway] {00};
+  \draw (2,0) rectangle (16,-1)  node[midway] {Tipo de mensaje};
+  \draw (16,0) rectangle (32,-1) node[midway] {Longitud};
+  \draw (0,-1) rectangle (32,-2) node[midway] {\emph{Magic cookie} (\texttt{0x2112A442})};
+  \draw (0,-2) rectangle (32,-5) node[midway] {Identificador de transacción (96 bits)};
+  \draw[dashed] (0,-5) rectangle (32,-6) node[midway] {Atributos (TLV)};
+\end{tikzpicture}
+\caption{Cabecera de un mensaje STUN según el RFC 5389.}
+\label{fig:cabecera}
+\end{figure}
+
+\subsection{Atributos utilizados}
+
+\paragraph{XOR-MAPPED-ADDRESS (\texttt{0x0020}).} Contiene la dirección de transporte reflexiva: la IP y el puerto de origen que el servidor ha visto en la petición. Lleva un byte reservado, la familia (\texttt{0x01} para IPv4), el puerto y la dirección. El puerto se combina mediante XOR con los 16 bits altos de la \emph{magic cookie}, y la dirección IPv4, con la cookie completa. El motivo es práctico: algunos NAT antiguos revisan los datos de aplicación y reescriben cualquier secuencia de bytes que coincida con su dirección pública. Al aplicar XOR, la dirección no aparece en claro y el NAT no puede alterarla por error. Es el atributo que sustituye al MAPPED-ADDRESS del RFC 3489.
+
+\paragraph{CHANGE-REQUEST (\texttt{0x0003}).} Definido en el RFC 3489 y recuperado por el RFC 5780~\cite{rfc5780}, contiene dos indicadores: \emph{cambiar IP} (\texttt{0x04}) y \emph{cambiar puerto} (\texttt{0x02}). Con ellos el cliente pide que la respuesta salga desde otra dirección o desde otro puerto del servidor. Si esa respuesta llega, el NAT no está filtrando ese origen.
+
+\section{Clasificación del NAT}\label{sec:algoritmo}
+
+El cliente realiza las pruebas siempre desde el mismo socket, es decir, desde el mismo puerto local. Sigue el orden del RFC 3489 (figura~\ref{fig:algoritmo}):
+
+\begin{enumerate}
+  \item \textbf{Prueba I al servidor 1.} El cliente obtiene su dirección pública $A_1$. Si no hay respuesta, el UDP está bloqueado.
+  \item \textbf{Prueba II} (cambiar IP y puerto). Si la respuesta llega desde la otra dirección, el NAT no filtra por origen: es \emph{full cone}. Si además $A_1$ coincide con la dirección local, no hay NAT.
+  \item \textbf{Prueba I al servidor 2.} El cliente obtiene $A_2$. Si $A_2 \neq A_1$, el NAT asigna un puerto distinto para cada destino: es simétrico. Es la comprobación que pide el enunciado.
+  \item \textbf{Prueba III} (cambiar solo el puerto). Si la respuesta llega desde otro puerto del servidor 1, el NAT filtra solo por dirección: es \emph{restricted cone}. Si no llega, filtra por dirección y puerto: \emph{port-restricted cone}.
+\end{enumerate}
+
+El orden importa. Si se consultara al servidor 2 antes de la prueba II, un NAT \emph{restricted cone} ya tendría registrada la IP del servidor 2 y dejaría pasar la respuesta. El cliente lo clasificaría entonces como \emph{full cone}. Detectamos este error en una primera versión del cliente y lo corregimos siguiendo el orden del RFC.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[font=\small, node distance=0.55cm and 0.6cm,
+  box/.style={draw, rounded corners=2pt, align=center, minimum width=3.6cm, minimum height=0.8cm},
+  dec/.style={draw, diamond, aspect=2.6, align=center, inner sep=1pt},
+  res/.style={draw, fill=gray!12, align=center, minimum height=0.7cm},
+  >=Stealth]
+  \node[box] (t1) {Prueba I, servidor 1\\obtiene $A_1$};
+  \node[dec, below=of t1] (r1) {¿Responde?};
+  \node[res, right=1.2cm of r1] (blq) {UDP bloqueado};
+  \node[box, below=of r1] (t2) {Prueba II\\cambiar IP y puerto};
+  \node[dec, below=of t2] (r2) {¿Responde?};
+  \node[res, right=1.2cm of r2] (full) {Full cone\\(o sin NAT si $A_1$ es local)};
+  \node[box, below=of r2] (t1b) {Prueba I, servidor 2\\obtiene $A_2$};
+  \node[dec, below=of t1b] (r3) {¿$A_2 = A_1$?};
+  \node[res, right=1.2cm of r3] (sym) {NAT simétrico};
+  \node[box, below=of r3] (t3) {Prueba III\\cambiar solo el puerto};
+  \node[dec, below=of t3] (r4) {¿Responde?};
+  \node[res, right=1.2cm of r4] (rc) {Restricted cone};
+  \node[res, below=of r4] (prc) {Port-restricted cone};
+  \draw[->] (t1) -- (r1); \draw[->] (r1) -- node[above]{no} (blq);
+  \draw[->] (r1) -- node[left]{sí} (t2); \draw[->] (t2) -- (r2);
+  \draw[->] (r2) -- node[above]{sí} (full); \draw[->] (r2) -- node[left]{no} (t1b);
+  \draw[->] (t1b) -- (r3); \draw[->] (r3) -- node[above]{no} (sym);
+  \draw[->] (r3) -- node[left]{sí} (t3); \draw[->] (t3) -- (r4);
+  \draw[->] (r4) -- node[above]{sí} (rc); \draw[->] (r4) -- node[left]{no} (prc);
+\end{tikzpicture}
+\caption{Secuencia de pruebas del cliente para clasificar el NAT.}
+\label{fig:algoritmo}
+\end{figure}
+
+El RFC 5389 eliminó esta clasificación de la especificación de STUN. Advierte que muchos NAT reales no encajan limpiamente en los cuatro tipos y que el comportamiento puede variar con el tiempo o con la carga. Para uso real, el RFC 5780 propone pruebas más detalladas que separan mapeo y filtrado. Para los objetivos docentes del trabajo, la clasificación clásica es suficiente y es la que se explica en la asignatura.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Diseño}\label{cap:diseno}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Servidor repartido en dos máquinas}
+
+El enunciado pide que el servidor STUN esté repartido en dos máquinas. En nuestro diseño, cada máquina ejecuta el mismo programa y escucha en tres puertos UDP:
+\begin{itemize}
+  \item \textbf{3478}, el puerto estándar, donde atiende las peticiones \emph{Binding}.
+  \item \textbf{3479}, un puerto alternativo desde el que responde cuando el cliente pide \emph{cambiar puerto}.
+  \item \textbf{3480}, un canal entre los dos servidores. Cuando el cliente pide \emph{cambiar IP}, el servidor 1 envía al servidor 2 el identificador de transacción y la dirección del cliente, y el servidor 2 responde desde su IP y su puerto 3479.
+\end{itemize}
+En el RFC 3489, un único servidor tenía dos direcciones IP para atender las peticiones de cambio de IP. Nosotros repartimos ese papel entre las dos máquinas que exige el enunciado, de modo que no hace falta ningún equipo con dos direcciones.
+
+\section{Dónde ejecutar los servidores}
+
+La tabla~\ref{tab:alternativas} resume las alternativas que estudiamos para tener dos servidores con IP pública.
+
+\begin{table}[htb]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}lXl@{}}
+\toprule
+\textbf{Opción} & \textbf{Problema} & \textbf{Resultado} \\
+\midrule
+Oracle Cloud (capa gratuita) & Sin capacidad al crear las instancias & Descartada \\
+Google Cloud, AWS, Azure & Tarjeta o créditos limitados; solo una VM gratuita en Google & Descartada \\
+Vercel, Netlify & Solo funciones HTTP: no hay UDP ni se ve el puerto de origen & Descartada \\
+Simulación con JavaScript & No ejecuta el código del servicio & Descartada \\
+Linux emulado en el navegador (v86) & Imágenes de decenas de MB y arranque lento & Descartada \\
+Python real en el navegador (Pyodide) & La red entre equipos la tiene que poner la página & \textbf{Elegida} \\
+\bottomrule
+\end{tabularx}
+\caption{Alternativas consideradas para ejecutar el servicio.}
+\label{tab:alternativas}
+\end{table}
+
+La opción elegida ejecuta en el navegador los mismos programas Python que se ejecutarían en un servidor. Pyodide~\cite{pyodide} es CPython compilado a WebAssembly, así que no se trata de una simulación del protocolo: el intérprete ejecuta el código del servidor, del cliente y del router. Lo que la página no puede hacer es enviar UDP real, porque los navegadores no lo permiten. Por eso los cables entre equipos y el router de Internet los implementa la página: transportan los bytes de un equipo a otro.
+
+Para que el diseño no dependa del laboratorio, el servidor y el cliente usan los módulos estándar \texttt{socket} y \texttt{select}. En el laboratorio, esos módulos los sustituye una pila de red propia; en un Linux real, se usan los del sistema. El mismo fichero funciona en los dos casos (sección~\ref{sec:prueba-real}).
+
+\section{Arquitectura del laboratorio}
+
+La figura~\ref{fig:arquitectura} muestra la arquitectura. Cada equipo es un \emph{Web Worker}: un proceso del navegador aislado, con su propio intérprete Python. Dentro de cada equipo se ejecutan:
+\begin{itemize}
+  \item el programa del equipo (servidor, cliente o router), que el usuario puede editar;
+  \item una pila de red mínima (\texttt{ipstack.py}) que construye y valida cabeceras IPv4 y UDP;
+  \item una implementación de \texttt{socket} y \texttt{select} con la misma interfaz que la biblioteca estándar de Python.
+\end{itemize}
+
+El hilo principal de la página dibuja la interfaz y hace de cables. Cuando un equipo transmite, el datagrama llega al hilo principal, que lo entrega al equipo del otro extremo del cable. La nube de Internet actúa como un router: busca el equipo destino por su dirección IP, decrementa el TTL y recalcula la suma de la cabecera IP.
+
+La entrega usa memoria compartida (\texttt{SharedArrayBuffer}). Cada equipo tiene un buzón circular donde el hilo principal escribe las tramas. El equipo espera con \texttt{Atomics.wait}, que bloquea el proceso igual que un \texttt{recvfrom} bloquea un programa en Linux. Gracias a eso, los programas pueden usar llamadas bloqueantes normales y no necesitan reescribirse de forma asíncrona.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[font=\small, >=Stealth,
+  dev/.style={draw, rounded corners=2pt, align=left, text width=3.3cm, inner sep=5pt},
+  main/.style={draw, thick, rounded corners=2pt, align=center, text width=11cm, inner sep=6pt}]
+  \node[dev] (pc) {\textbf{PC-Cliente}\\\texttt{stun\_client.py}\\socket, select, ipstack\\Pyodide};
+  \node[dev, right=0.35cm of pc] (nat) {\textbf{Router-NAT}\\\texttt{nat.py}\\netdev, ipstack\\Pyodide};
+  \node[dev, right=0.35cm of nat] (s1) {\textbf{Servidores 1 y 2}\\\texttt{stun\_server.py}\\socket, select, ipstack\\Pyodide};
+  \node[main, below=1.4cm of nat] (hp) {\textbf{Hilo principal de la página}\\Cables, router de Internet (TTL y suma IP), lista de eventos,\\modo simulación, ventanas de cada equipo y captura \texttt{.pcap}};
+  \foreach \d in {pc,nat,s1} {
+    \draw[->] ([xshift=-6pt]\d.south) -- node[left, font=\scriptsize]{tx} ([xshift=-6pt]\d.south |- hp.north);
+    \draw[<-] ([xshift=6pt]\d.south) -- node[right, font=\scriptsize]{buzón} ([xshift=6pt]\d.south |- hp.north);
+  }
+\end{tikzpicture}
+\caption{Arquitectura del laboratorio. Cada equipo es un proceso con su propio intérprete. Transmite con mensajes al hilo principal y recibe en un buzón de memoria compartida.}
+\label{fig:arquitectura}
+\end{figure}
+
+El uso de \texttt{SharedArrayBuffer} exige que la página esté aislada de otros orígenes. Por eso el servidor envía las cabeceras \texttt{Cross-Origin-Opener-Policy: same-origin} y \texttt{Cross-Origin-Embedder-Policy: require-corp}, y todos los recursos, incluido el intérprete, se sirven desde el mismo dominio~\cite{mdn-sab}.
+
+\section{Topología y direccionamiento}
+
+La topología (tabla~\ref{tab:direcciones}) es la mínima para el enunciado: un PC en una red privada, un router NAT y dos servidores STUN en Internet. Las direcciones públicas pertenecen a los rangos reservados para documentación por el RFC 5737~\cite{rfc5737}, para no usar direcciones reales de terceros.
+
+\begin{table}[htb]
+\centering\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Equipo} & \textbf{Interfaz} & \textbf{Dirección} & \textbf{Programa} \\
+\midrule
+PC-Cliente       & eth0 & 192.168.1.10/24  & \texttt{stun\_client.py} \\
+Router-NAT       & eth0 & 192.168.1.1/24   & \texttt{nat.py} \\
+                 & eth1 & 192.0.2.7/24     & \\
+Servidor-STUN-1  & eth0 & 203.0.113.10/24  & \texttt{stun\_server.py} \\
+Servidor-STUN-2  & eth0 & 198.51.100.20/24 & \texttt{stun\_server.py} \\
+\bottomrule
+\end{tabular}
+\caption{Equipos y direcciones del laboratorio.}
+\label{tab:direcciones}
+\end{table}
+
+\section{Interfaz inspirada en Packet Tracer}
+
+Para que la herramienta resulte familiar, la interfaz sigue la organización de Cisco Packet Tracer~\cite{packettracer}, que se usa en las prácticas de redes:
+\begin{itemize}
+  \item un espacio de trabajo lógico con los equipos, los cables y las luces de enlace;
+  \item una ventana por equipo, con pestañas de configuración, programación y terminal;
+  \item modos de tiempo real y simulación;
+  \item una lista de eventos con el tiempo, el equipo de origen y el de destino de cada salto;
+  \item una ventana de información de cada PDU organizada por capas.
+\end{itemize}
+Los iconos y el aspecto son propios; no se ha usado ningún recurso de Cisco.
+
+Además revisamos otros simuladores de red para la web, como WNSWE de la TU Chemnitz~\cite{wnswe}, que organiza las demostraciones por escenarios enlazables. De ahí tomamos la idea de los escenarios para clase.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Implementación}\label{cap:implementacion}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Todo el código está en el repositorio \repo{} y el laboratorio está publicado en \web.
+
+\section{Servidor STUN}
+
+El servidor (\texttt{stun\_server.py}, listado~\ref{lst:servidor} del apéndice) abre los tres sockets UDP y espera con \texttt{select} a que alguno reciba un datagrama. Para cada petición:
+\begin{enumerate}
+  \item Comprueba que es un \emph{Binding Request} con la \emph{magic cookie} correcta y lee el atributo CHANGE-REQUEST, si lo hay.
+  \item Si se pide cambiar la IP, envía al otro servidor, por el puerto 3480, el identificador de transacción y la dirección del cliente (18 bytes).
+  \item Si se pide cambiar solo el puerto, responde desde el socket del puerto 3479.
+  \item En otro caso, responde desde el socket por el que llegó la petición.
+\end{enumerate}
+
+La respuesta se construye con la función \texttt{build\_response}, que codifica el atributo XOR-MAPPED-ADDRESS:
+
+\begin{lstlisting}[caption={Construcción de la respuesta con XOR-MAPPED-ADDRESS.},label={lst:build}]
+def build_response(txid, ip, port):
+    xport = port ^ (MAGIC_COOKIE >> 16)
+    xip = struct.unpack("!I", socket.inet_aton(ip))[0] ^ MAGIC_COOKIE
+    value = struct.pack("!BBHI", 0, 0x01, xport, xip)
+    attr = struct.pack("!HH", ATTR_XOR_MAPPED_ADDRESS, len(value)) + value
+    return struct.pack("!HHI", BINDING_RESPONSE, len(attr), MAGIC_COOKIE) + txid + attr
+\end{lstlisting}
+
+En una máquina real, el programa recibe como argumento la IP del otro servidor y, opcionalmente, la IP en la que escuchar. En el laboratorio, esa configuración ya viene escrita en el código de cada servidor.
+
+\section{Cliente STUN}
+
+El cliente (\texttt{stun\_client.py}, listado~\ref{lst:cliente}) crea un único socket y realiza con él las pruebas de la sección~\ref{sec:algoritmo}. Cada consulta genera un identificador de transacción aleatorio, envía la petición y espera la respuesta con un plazo de 1{,}5~segundos y dos intentos. Descarta cualquier datagrama cuyo identificador no coincida, de modo que una respuesta tardía a una prueba anterior no se confunde con la actual. Para conocer su IP local, el cliente usa la técnica habitual de conectar un socket UDP al servidor sin enviar nada y consultar \texttt{getsockname}.
+
+\section{Router NAT}
+
+El router (\texttt{nat.py}, listado~\ref{lst:nat}) no usa sockets. Como el núcleo de un router Linux, recibe datagramas IPv4 completos por sus dos interfaces mediante el módulo \texttt{netdev}. Para cada datagrama:
+\begin{itemize}
+  \item \textbf{Si llega por la LAN (eth0)}, busca una entrada para el origen. En modo simétrico, la entrada tiene que coincidir además con el destino. Si no existe, la crea con un puerto público nuevo. Después anota el destino como contactado, reescribe el origen y lo reenvía por la WAN.
+  \item \textbf{Si llega por la WAN (eth1)}, busca la entrada por el puerto de destino y aplica el filtrado del tipo de NAT configurado. Si lo supera, reescribe el destino y lo entrega por la LAN; si no, lo descarta y lo anota en el terminal.
+\end{itemize}
+
+La función \texttt{rewrite} cambia las direcciones y los puertos, decrementa el TTL y recalcula las sumas IP y UDP. Las variables \texttt{NAT\_TYPE} (\emph{full}, \emph{restricted}, \emph{port} o \emph{symmetric}) y \texttt{PORT\_ALLOCATION} (secuencial, aleatoria o conservando el puerto del cliente) seleccionan el comportamiento. Las dos se pueden cambiar desde la barra de herramientas de la web o editando el código.
+
+\section{Pila de red de los equipos}
+
+Los módulos de la carpeta \texttt{py/sistema} sustituyen dentro del laboratorio a los del sistema operativo:
+\begin{itemize}
+  \item \texttt{ipstack.py} construye y valida cabeceras IPv4 (RFC 791) y UDP (RFC 768) byte a byte, incluida la suma de comprobación de Internet con la pseudocabecera UDP.
+  \item \texttt{socket.py} implementa \texttt{socket}, \texttt{bind}, \texttt{connect}, \texttt{sendto}, \texttt{recvfrom}, \texttt{settimeout}, \texttt{getsockname} y las funciones auxiliares que usan los programas. Al recibir una trama, valida las dos sumas de comprobación y la entrega al socket cuyo puerto coincide con el de destino. Si algo falla, descarta la trama y escribe un mensaje \texttt{[kernel]} en el terminal del equipo.
+  \item \texttt{select.py} implementa \texttt{select.select} sobre esos sockets.
+  \item \texttt{netdev.py} da al router acceso directo a sus interfaces.
+\end{itemize}
+
+Estos módulos están en una carpeta aparte para que no interfieran al ejecutar los programas en un sistema real. Durante las pruebas descubrimos que, si estaban junto al servidor, Python cargaba nuestro \texttt{socket.py} en lugar del módulo del sistema.
+
+\section{Procesos, buzones y reloj}
+
+Cada equipo se ejecuta en un \emph{Web Worker} (\texttt{worker.js}) que carga Pyodide 0.26.4 (Python 3.12) y registra cuatro funciones a las que llama la pila de red:
+\begin{itemize}
+  \item \texttt{net\_send} transmite una trama, enviando un mensaje al hilo principal.
+  \item \texttt{net\_recv} lee del buzón y espera con \texttt{Atomics.wait} cuando está vacío.
+  \item \texttt{net\_clock} y \texttt{net\_sleep} dan el reloj del equipo.
+\end{itemize}
+
+El reloj tiene una particularidad. En el modo simulación, los datagramas esperan en los cables hasta que el usuario pulsa \emph{Avanzar}. Si el reloj siguiera corriendo, el cliente agotaría su plazo de espera y reenviaría la petición mientras el profesor explica. Por eso, mientras hay datagramas retenidos, el hilo principal activa un indicador compartido que congela el reloj de todos los equipos, y los plazos de los programas solo cuentan el tiempo en que la red está en marcha.
+
+Para detener un programa, el hilo principal activa un indicador de parada en el buzón. La siguiente llamada de red del programa lanza una excepción que termina su ejecución. Si el programa no cede, por ejemplo porque está en un bucle sin llamadas de red, el proceso del equipo se reinicia.
+
+\section{Interfaz web}
+
+La interfaz (\texttt{app.js}) está escrita en JavaScript sin dependencias. La figura~\ref{fig:vista-general} muestra la vista principal después de ejecutar el cliente con un NAT \emph{full cone}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{img/vista-general.jpg}
+\caption{Vista principal del laboratorio con el terminal del PC tras ejecutar el cliente.}
+\label{fig:vista-general}
+\end{figure}
+
+Desde la ventana de cada equipo se puede leer y editar su código (figura~\ref{fig:editor}). Pulsando \emph{Ejecutar}, el programa se reinicia con los cambios. Los módulos de la pila de red se pueden consultar en modo lectura. El código editado se guarda en el navegador, junto con una huella del código original para descartarlo si el trabajo se actualiza.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{img/editor.jpg}
+\caption{Pestaña de programación del router NAT.}
+\label{fig:editor}
+\end{figure}
+
+El terminal de cada equipo muestra la salida del programa y los mensajes de la pila de red. La figura~\ref{fig:terminal-nat} muestra el router con un NAT simétrico: crea un mapeo distinto para cada servidor, descarta la respuesta de la prueba II por el filtrado y el cliente detecta los dos puertos distintos.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{img/terminal-nat.jpg}
+\caption{Terminal del router con un NAT simétrico.}
+\label{fig:terminal-nat}
+\end{figure}
+
+En el modo simulación, cada datagrama queda retenido en el cable y se mueve como un sobre al pulsar \emph{Capturar / Avanzar} o \emph{Reproducir}. Una frase explica cada salto (figura~\ref{fig:simulacion}). Al hacer clic en un evento o en un sobre se abre la información de la PDU: el modelo OSI, las cabeceras IPv4, UDP y STUN campo a campo con las sumas verificadas (figura~\ref{fig:pdu}) y los bytes en hexadecimal.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{img/simulacion.jpg}
+\caption{Modo simulación: el sobre cruza el cable entre el router y la nube de Internet, y la página explica el salto.}
+\label{fig:simulacion}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.75\textwidth]{img/pdu-detalle.jpg}
+\caption{Detalle de un \emph{Binding Request} después del NAT. Las direcciones y los puertos que modifica el router aparecen resaltados.}
+\label{fig:pdu}
+\end{figure}
+
+Para el uso en clase, la web incluye además:
+\begin{itemize}
+  \item \textbf{Escenarios enlazables.} Una dirección como \texttt{\#simetrico} o \texttt{\#checksum-roto} deja la red preparada para una demostración (tabla~\ref{tab:escenarios} del apéndice).
+  \item \textbf{Captura \texttt{.pcap}.} Exporta los datagramas de cualquier enlace en el formato de libpcap con tipo de enlace \texttt{LINKTYPE\_RAW}, que Wireshark abre y decodifica como STUN.
+  \item \textbf{Guía de demostración} en la ventana \emph{Cómo funciona}, con una secuencia de unos diez minutos basada en predecir, observar y explicar.
+\end{itemize}
+
+\section{Despliegue}
+
+La web es estática y se publica en Vercel desde el repositorio de GitHub: cada cambio en la rama \texttt{main} genera un despliegue nuevo. El paso de construcción (\texttt{build.js}) copia el intérprete Pyodide y las fuentes tipográficas desde los paquetes de npm a la carpeta pública, para servirlos desde el mismo dominio. El fichero \texttt{vercel.json} añade las cabeceras de aislamiento. La primera visita descarga unos 10~MB del intérprete; después, el navegador lo guarda en caché.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Pruebas}\label{cap:pruebas}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Clasificación de los tipos de NAT}
+
+Para probar los programas fuera del navegador, escribimos un banco de pruebas en CPython. En él, cada equipo es un proceso del sistema que carga la misma pila de red, y un proceso adicional hace de cables y de router de Internet. La tabla~\ref{tab:resultados} recoge los resultados: el cliente clasifica correctamente todos los tipos y modos de asignación de puertos. Repetimos las cuatro configuraciones principales en la web publicada, desde un navegador, con el mismo resultado; las cuatro ejecuciones seguidas tardan unos 19~segundos.
+
+\begin{table}[htb]
+\centering\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{NAT\_TYPE} & \textbf{Asignación de puertos} & \textbf{Resultado del cliente} \\
+\midrule
+full       & secuencial & EIM-NAT full cone \\
+full       & conservar  & EIM-NAT full cone \\
+restricted & secuencial & EIM-NAT restricted cone \\
+port       & secuencial & EIM-NAT port-restricted cone \\
+port       & aleatoria  & EIM-NAT port-restricted cone \\
+symmetric  & secuencial & NAT simétrico (puertos 40000 y 40001) \\
+symmetric  & aleatoria  & NAT simétrico (dos puertos aleatorios distintos) \\
+\bottomrule
+\end{tabular}
+\caption{Resultado del cliente para cada configuración del router.}
+\label{tab:resultados}
+\end{table}
+
+\section{El código se ejecuta de verdad}
+
+Para comprobar que el laboratorio ejecuta el código y no reproduce un comportamiento fijo, modificamos la función \texttt{rewrite} del router para que conserve la suma UDP original en lugar de recalcularla. Al ejecutar el cliente:
+\begin{itemize}
+  \item el terminal del servidor 1 mostró el mensaje
+\begin{quote}\small\ttfamily [kernel] datagrama de 192.0.2.7 descartado:\\ suma de comprobación UDP incorrecta\end{quote}
+  \item el cliente agotó sus dos intentos y terminó con \emph{UDP bloqueado};
+  \item al restaurar el código original, volvió a funcionar.
+\end{itemize}
+Este error es el escenario \texttt{\#checksum-roto} de la web.
+
+En la primera variante que probamos, el router ponía la suma UDP a cero, y el servidor aceptaba los datagramas. Es el comportamiento correcto: en IPv4, una suma UDP igual a cero significa que no se ha calculado, y el receptor no la comprueba (RFC 768~\cite{rfc768}).
+
+\section{Ejecución con sockets reales}\label{sec:prueba-real}
+
+Para comprobar que los programas no dependen del laboratorio, ejecutamos el servidor y el cliente con los \emph{sockets} de Linux. Usamos un espacio de nombres de red aislado, con los dos servidores escuchando en dos direcciones de \emph{loopback}:
+
+\begin{lstlisting}[language=bash, caption={Prueba con sockets reales de Linux.}, label={lst:real}, numbers=none]
+$ python3 stun_server.py 127.0.0.2 127.0.0.1 &
+$ python3 stun_server.py 127.0.0.1 127.0.0.2 &
+$ python3 stun_client.py 127.0.0.1 127.0.0.2
+Socket local 127.0.0.1:35512
+Prueba I al servidor 1
+    me ve como 127.0.0.1:35512
+Prueba II: pido respuesta desde otra IP y otro puerto
+    llegó desde 127.0.0.2:3479
+RESULTADO: sin NAT, IP pública 127.0.0.1
+\end{lstlisting}
+
+La respuesta de la prueba II llegó desde el segundo servidor, que la envió tras recibir el aviso del primero por el puerto 3480. Sin NAT de por medio, el resultado correcto es \emph{sin NAT}. Fue esta prueba la que nos hizo separar la pila del laboratorio en su propia carpeta.
+
+\section{Captura para Wireshark}
+
+Validamos el fichero \texttt{.pcap} con un lector independiente escrito en Python. Lo alimentamos con los datagramas de una ejecución completa y comprobamos:
+\begin{itemize}
+  \item la cabecera global de libpcap (versión 2.4, tipo de enlace 101);
+  \item la longitud de cada registro;
+  \item las sumas IP y UDP de cada datagrama;
+  \item que los mensajes STUN contienen la \emph{magic cookie} y el tipo correctos.
+\end{itemize}
+La captura contenía cuatro peticiones, cuatro respuestas y el aviso entre servidores.
+
+\section{Revisión de la interfaz}
+
+Revisamos la interfaz con capturas de pantalla en distintos estados y corregimos varios defectos:
+\begin{itemize}
+  \item columnas cortadas en la lista de eventos;
+  \item una etiqueta de interfaz tapada por el icono del servidor;
+  \item un aviso incorrecto mientras un datagrama cruzaba el cable;
+  \item ventanas que salían de la pantalla.
+\end{itemize}
+También sustituimos la dirección pública del router, que inicialmente era una dirección real de Internet, por una del rango de documentación.
+
+\section{Limitaciones}
+
+\begin{itemize}
+  \item Los cables y el router de Internet los implementa la página, porque un navegador no puede enviar UDP real. Los programas de los equipos son reales; el transporte entre ellos, no.
+  \item No se modela la capa de enlace: el cable transporta directamente datagramas IPv4.
+  \item Solo se implementan UDP e IPv4, que es lo que necesita STUN en este trabajo.
+  \item El servidor no incluye los atributos opcionales del RFC 5389 (SOFTWARE, FINGERPRINT, MESSAGE-INTEGRITY) ni los del RFC 5780 (RESPONSE-ORIGIN, OTHER-ADDRESS).
+  \item El servicio en máquinas reales solo lo hemos probado en un equipo con dos direcciones de \emph{loopback}, no con dos servidores en Internet.
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Conclusiones}\label{cap:conclusiones}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Hemos implementado un servicio STUN repartido en dos máquinas que cumple lo que pide el enunciado: el cliente obtiene su IP pública y, comparando el puerto que ven los dos servidores, detecta si el NAT hace un mapeo independiente del destino. Con las pruebas de cambio de IP y de puerto, el cliente distingue además los cuatro tipos clásicos de NAT.
+
+La falta de servidores propios nos llevó a construir un laboratorio en el navegador. La decisión clave fue ejecutar Python real en cada equipo en lugar de simular el protocolo. Así, el código que se ve en la web es el que se ejecuta, y los mismos ficheros funcionan sin cambios en Linux. Implementar la pila IPv4/UDP y el router NAT byte a byte nos obligó a entender detalles que en clase pasan desapercibidos:
+\begin{itemize}
+  \item que el NAT tiene que recalcular la suma UDP porque la pseudocabecera incluye las direcciones IP;
+  \item que una suma UDP igual a cero es válida en IPv4;
+  \item que el orden de las pruebas del RFC 3489 importa para no confundir un NAT \emph{restricted cone} con uno \emph{full cone}.
+\end{itemize}
+
+El laboratorio está publicado en \web{} y su código en \repo. Pensamos que puede servir a los profesores para explicar STUN y NAT en clase: no necesita instalación, funciona en cualquier navegador actual y ofrece escenarios preparados, simulación paso a paso y capturas para Wireshark.
+
+\section{Trabajo futuro}
+
+\begin{itemize}
+  \item Añadir un segundo cliente detrás de otro NAT para mostrar la perforación de NAT (RFC 5128), lo que conectaría con los trabajos 9, 10 y 11 de la lista.
+  \item Implementar un relé TURN para el caso del NAT simétrico.
+  \item Implementar las pruebas del RFC 5780, que separan el comportamiento de mapeo y el de filtrado.
+  \item Desplegar los servidores en dos máquinas con IP pública y comparar los resultados con NAT reales de casa, de la universidad y de redes móviles.
+  \item Guardar y compartir topologías y código modificado en un fichero.
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Bibliografía
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{thebibliography}{99}
+
+\bibitem{rfc768} J. Postel.
+  \newblock \textit{User Datagram Protocol}. RFC 768, IETF, 1980.
+  \newblock \url{https://www.rfc-editor.org/rfc/rfc768}.
+
+\bibitem{rfc3022} P. Srisuresh, K. Egevang.
+  \newblock \textit{Traditional IP Network Address Translator (Traditional NAT)}. RFC 3022, IETF, 2001.
+  \newblock \url{https://www.rfc-editor.org/rfc/rfc3022}.
+
+\bibitem{rfc3489} J. Rosenberg, J. Weinberger, C. Huitema, R. Mahy.
+  \newblock \textit{STUN - Simple Traversal of User Datagram Protocol (UDP) Through Network Address Translators (NATs)}. RFC 3489, IETF, 2003.
+  \newblock \url{https://www.rfc-editor.org/rfc/rfc3489}.
+
+\bibitem{rfc4787} F. Audet, C. Jennings.
+  \newblock \textit{Network Address Translation (NAT) Behavioral Requirements for Unicast UDP}. RFC 4787, IETF, 2007.
+  \newblock \url{https://www.rfc-editor.org/rfc/rfc4787}.
+
+\bibitem{rfc5128} P. Srisuresh, B. Ford, D. Kegel.
+  \newblock \textit{State of Peer-to-Peer (P2P) Communication across Network Address Translators (NATs)}. RFC 5128, IETF, 2008.
+  \newblock \url{https://www.rfc-editor.org/rfc/rfc5128}.
+
+\bibitem{rfc5389} J. Rosenberg, R. Mahy, P. Matthews, D. Wing.
+  \newblock \textit{Session Traversal Utilities for NAT (STUN)}. RFC 5389, IETF, 2008.
+  \newblock \url{https://www.rfc-editor.org/rfc/rfc5389}.
+
+\bibitem{rfc5737} J. Arkko, M. Cotton, L. Vegoda.
+  \newblock \textit{IPv4 Address Blocks Reserved for Documentation}. RFC 5737, IETF, 2010.
+  \newblock \url{https://www.rfc-editor.org/rfc/rfc5737}.
+
+\bibitem{rfc5780} D. MacDonald, B. Lowekamp.
+  \newblock \textit{NAT Behavior Discovery Using Session Traversal Utilities for NAT (STUN)}. RFC 5780, IETF, 2010.
+  \newblock \url{https://www.rfc-editor.org/rfc/rfc5780}.
+
+\bibitem{rfc8489} M. Petit-Huguenin, G. Salgueiro, J. Rosenberg, D. Wing, R. Mahy, P. Matthews.
+  \newblock \textit{Session Traversal Utilities for NAT (STUN)}. RFC 8489, IETF, 2020.
+  \newblock \url{https://www.rfc-editor.org/rfc/rfc8489}.
+
+\bibitem{pyodide} Proyecto Pyodide.
+  \newblock \textit{Pyodide: Python with the scientific stack, compiled to WebAssembly}.
+  \newblock Consultado en \url{https://pyodide.org}.
+
+\bibitem{mdn-sab} MDN Web Docs.
+  \newblock \textit{SharedArrayBuffer: security requirements}.
+  \newblock Consultado en \url{https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/SharedArrayBuffer}.
+
+\bibitem{packettracer} Cisco Networking Academy.
+  \newblock \textit{Cisco Packet Tracer}.
+  \newblock Consultado en \url{https://www.netacad.com/cisco-packet-tracer}.
+
+\bibitem{wnswe} S. Heil, L. Schröder, M. Gaedke.
+  \newblock \textit{WNSWE: Web-Based Network Simulator for Web Engineering Education}. TU Chemnitz, 2025.
+  \newblock Consultado en \url{https://vsr.informatik.tu-chemnitz.de/projects/2024/WNSWE}.
+
+\end{thebibliography}
+\cleardoublepage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Apéndices
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\APPENDIX
+
+\chapter{Instrucciones de uso}\label{ap:instrucciones}
+\input{instrucciones-cuerpo}
+
+\chapter{Código de los programas}\label{ap:codigo}
+
+Se incluyen los tres programas del servicio. El resto del código (la pila de red de los equipos, el proceso de cada equipo y la interfaz) está en el repositorio \repo.
+
+\lstinputlisting[caption={Servidor STUN (\texttt{stun\_server.py}).},label={lst:servidor}]{src/stun_server.py}
+\lstinputlisting[caption={Cliente STUN (\texttt{stun\_client.py}).},label={lst:cliente}]{src/stun_client.py}
+\lstinputlisting[caption={Router NAT del laboratorio (\texttt{nat.py}).},label={lst:nat}]{src/nat.py}
+
+\end{document}

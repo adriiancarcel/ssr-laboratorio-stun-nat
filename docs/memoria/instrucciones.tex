@@ -1,0 +1,28 @@
+% Instrucciones de uso (documento independiente para la entrega)
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{mathpazo}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx,booktabs,listings,xcolor,xurl}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=cyan]{hyperref}
+\setlength{\parskip}{1ex}\setlength{\parindent}{0pt}
+\lstset{basicstyle=\ttfamily\small, frame=single, columns=fullflexible, keepspaces=true, upquote=true,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1}
+\addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
+\newcommand{\web}{\url{https://ssr-laboratorio-stun-nat.vercel.app}}
+\newcommand{\repo}{\url{https://github.com/adriiancarcel/ssr-laboratorio-stun-nat}}
+\begin{document}
+\noindent\includegraphics[height=1.6cm]{logo-upv}\hfill\includegraphics[height=1.6cm]{logo-etsinf}
+
+\vspace{0.8cm}
+{\LARGE\bfseries Instrucciones de uso}\par\vspace{0.2cm}
+{\large Servicio STUN para detectar la IP pública y el tipo de NAT: laboratorio virtual}\par\vspace{0.3cm}
+Sistemas y Servicios en Red, Grado en Ingeniería Informática (ETSINF, UPV), curso 2026-2027\\
+Autores: Adrián Cárcel Hernández y Raúl Ruiz Moratalla\\
+Web: \web\\
+Código: \repo
+\vspace{0.4cm}\hrule
+\input{instrucciones-cuerpo}
+\end{document}

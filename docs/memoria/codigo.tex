@@ -1,0 +1,44 @@
+% Código implementado (documento independiente para la entrega)
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{mathpazo,amssymb}
+\usepackage[a4paper,margin=2cm]{geometry}
+\usepackage{graphicx,listings,xcolor,xurl}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=cyan]{hyperref}
+\setlength{\parskip}{1ex}\setlength{\parindent}{0pt}
+\definecolor{dkgreen}{rgb}{0,0.5,0}\definecolor{mauve}{rgb}{0.5,0,0.7}
+\lstset{basicstyle=\ttfamily\footnotesize, numbers=left, numberstyle=\tiny\color{gray}, frame=single,
+  columns=fullflexible, keepspaces=true, upquote=true, breaklines=true, tabsize=4, captionpos=t,
+  keywordstyle=\color{blue}, commentstyle=\color{dkgreen}, stringstyle=\color{mauve}, showstringspaces=false,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1
+           {Á}{{\'A}}1 {—}{{---}}1 {→}{{$\rightarrow$}}1 {✓}{{$\checkmark$}}1 {✗}{{x}}1 {✕}{{x}}1 {…}{{...}}1}
+\lstdefinelanguage{JavaScript}{
+  keywords={const,let,var,function,return,if,else,for,while,new,class,try,catch,throw,async,await,typeof,of,in,break,continue,switch,case,default,true,false,null,undefined},
+  sensitive=true, comment=[l]{//}, morecomment=[s]{/*}{*/}, morestring=[b]', morestring=[b]"}
+\renewcommand{\lstlistingname}{Listado}
+\begin{document}
+\noindent\includegraphics[height=1.4cm]{logo-upv}\hfill\includegraphics[height=1.4cm]{logo-etsinf}
+
+\vspace{0.6cm}
+{\LARGE\bfseries Código implementado}\par\vspace{0.2cm}
+{\large Servicio STUN para detectar la IP pública y el tipo de NAT: laboratorio virtual}\par\vspace{0.3cm}
+Sistemas y Servicios en Red, ETSINF, UPV, curso 2026-2027. Autores: Adrián Cárcel Hernández y Raúl Ruiz Moratalla.
+
+El código completo, con el historial de cambios, está en \url{https://github.com/adriiancarcel/ssr-laboratorio-stun-nat}, y el laboratorio funcionando, en \url{https://ssr-laboratorio-stun-nat.vercel.app}. Este documento reúne los ficheros fuente porque la plataforma de entrega no admite ficheros de código.
+
+\tableofcontents
+\section{Servicio STUN y router NAT (Python)}
+\lstinputlisting[language=Python,caption={\texttt{public/py/stun\_server.py}}]{src/stun_server.py}
+\lstinputlisting[language=Python,caption={\texttt{public/py/stun\_client.py}}]{src/stun_client.py}
+\lstinputlisting[language=Python,caption={\texttt{public/py/nat.py}}]{src/nat.py}
+\section{Pila de red de los equipos virtuales (Python)}
+\lstinputlisting[language=Python,caption={\texttt{public/py/sistema/ipstack.py}}]{src/ipstack.py}
+\lstinputlisting[language=Python,caption={\texttt{public/py/sistema/socket.py}}]{src/socket.py}
+\lstinputlisting[language=Python,caption={\texttt{public/py/sistema/select.py}}]{src/select.py}
+\lstinputlisting[language=Python,caption={\texttt{public/py/sistema/netdev.py}}]{src/netdev.py}
+\section{Laboratorio web (JavaScript)}
+\lstinputlisting[language=JavaScript,caption={\texttt{public/worker.js}}]{src/worker.js}
+\lstinputlisting[language=JavaScript,caption={\texttt{public/app.js}}]{src/app.js}
+\end{document}

@@ -1,0 +1,81 @@
+% Texto común al apéndice de la memoria y al documento de instrucciones
+\section{Laboratorio web}
+
+El laboratorio no necesita instalación. Funciona en las versiones actuales de Chrome, Edge, Firefox y Safari.
+
+\begin{enumerate}
+  \item Abre \web{} y espera a que la barra inferior indique que los cuatro equipos están encendidos. La primera vez se descarga el intérprete de Python, unos 10~MB.
+  \item Elige el tipo de NAT en la barra superior y pulsa \textbf{Ejecutar cliente STUN}. Se abre el terminal del PC con el resultado de cada prueba y el tipo de NAT detectado.
+  \item Haz clic en cualquier equipo para abrir su ventana:
+    \begin{itemize}
+      \item \textbf{Configuración}: interfaces, direcciones y estado del proceso.
+      \item \textbf{Programación}: el código que ejecuta el equipo. Se puede modificar; \emph{Ejecutar} (o Ctrl+Intro) reinicia el programa con los cambios y \emph{Restaurar original} vuelve al código del trabajo. Los módulos del sistema se pueden consultar en modo lectura.
+      \item \textbf{Terminal}: la salida del programa y los mensajes \texttt{[kernel]} de la pila de red, por ejemplo cuando se descarta un datagrama.
+    \end{itemize}
+  \item Pulsa \textbf{Simulación} (abajo a la derecha) para retener cada datagrama en el cable. Avanza con \emph{Capturar / Avanzar} o con \emph{Reproducir}. La parte superior del espacio de trabajo explica cada salto, y mientras hay datagramas retenidos el reloj de los equipos se detiene.
+  \item Haz clic en un evento de la lista o en un sobre para ver la PDU por capas, sus cabeceras campo a campo y sus bytes.
+  \item Elige un enlace en \emph{Captura del enlace} y pulsa \textbf{Descargar captura} para obtener un fichero \texttt{.pcap} que se abre con Wireshark.
+  \item El botón \textbf{Cómo funciona} explica el laboratorio y propone una demostración de diez minutos para clase.
+\end{enumerate}
+
+\subsection*{Escenarios para clase}
+
+Añadiendo un nombre al final de la dirección de la web, el laboratorio se abre con la red preparada (tabla~\ref{tab:escenarios}). Por ejemplo: \url{https://ssr-laboratorio-stun-nat.vercel.app/#simetrico}.
+
+\begin{table}[htb]
+\centering\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Dirección} & \textbf{Escenario} \\
+\midrule
+\texttt{\#full-cone}        & NAT full cone \\
+\texttt{\#restricted-cone}  & NAT restricted cone \\
+\texttt{\#port-restricted}  & NAT port-restricted cone \\
+\texttt{\#simetrico}        & NAT simétrico \\
+\texttt{\#paso-a-paso}      & Modo simulación paso a paso \\
+\texttt{\#checksum-roto}    & Router con un error: no recalcula la suma UDP \\
+\bottomrule
+\end{tabular}
+\caption{Escenarios enlazables del laboratorio.}
+\label{tab:escenarios}
+\end{table}
+
+\section{Servicio en máquinas reales}
+
+El servidor y el cliente son Python~3 estándar y no necesitan bibliotecas externas. Están en la carpeta \texttt{public/py} del repositorio \repo.
+
+Hacen falta dos servidores con IP pública y los puertos UDP 3478, 3479 y 3480 abiertos en el cortafuegos. Cada servidor recibe la IP del otro:
+
+\begin{lstlisting}[language=bash, numbers=none]
+# servidor 1 (IP 203.0.113.10)
+python3 stun_server.py 198.51.100.20
+# servidor 2 (IP 198.51.100.20)
+python3 stun_server.py 203.0.113.10
+# cliente, desde la red que se quiere analizar
+python3 stun_client.py 203.0.113.10 198.51.100.20
+\end{lstlisting}
+
+Para probarlo en un único equipo Linux, los dos servidores pueden escuchar en dos direcciones de \emph{loopback}. El segundo argumento del servidor indica la IP en la que escucha:
+
+\begin{lstlisting}[language=bash, numbers=none]
+python3 stun_server.py 127.0.0.2 127.0.0.1 &
+python3 stun_server.py 127.0.0.1 127.0.0.2 &
+python3 stun_client.py 127.0.0.1 127.0.0.2
+\end{lstlisting}
+
+\section{Ejecutar la web en local}
+
+Hace falta Node.js. Desde la raíz del repositorio:
+
+\begin{lstlisting}[language=bash, numbers=none]
+npm install     # descarga Pyodide y las fuentes
+npm run build   # las copia a la carpeta public
+npx serve       # sirve la web con las cabeceras COOP y COEP de serve.json
+\end{lstlisting}
+
+La página necesita estas dos cabeceras HTTP:
+\begin{itemize}
+  \item \texttt{Cross-Origin-Opener-Policy: same-origin}
+  \item \texttt{Cross-Origin-Embedder-Policy: require-corp}
+\end{itemize}
+Sin ellas, el navegador no permite la memoria compartida entre procesos y los equipos no arrancan.
