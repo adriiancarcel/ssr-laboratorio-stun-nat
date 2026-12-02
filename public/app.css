@@ -59,7 +59,7 @@ a:hover { color: #1b4a9e; }
 .banner { margin: 10px 20px 0; padding: 10px 14px; border: 1px solid #e0b4b4; background: #fbecec; color: #6d1b1b; border-radius: 3px; }
 
 /* Distribución principal */
-.layout { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 12px; padding: 12px 20px; min-height: 0; }
+.layout { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 12px; padding: 12px 20px; min-height: 0; }
 @media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 .workspace { position: relative; background-color: #fff; background-image: linear-gradient(#eef0f3 1px, transparent 1px), linear-gradient(90deg, #eef0f3 1px, transparent 1px); background-size: 20px 20px; border: 1px solid var(--line); min-height: 420px; overflow: auto; }
 .ws-tab { position: absolute; top: -1px; left: 12px; padding: 2px 12px; font-size: 13px; background: var(--chrome); border: 1px solid var(--line); border-top: 0; color: var(--muted); }
@@ -94,8 +94,8 @@ a:hover { color: #1b4a9e; }
 .sp-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .sp-table { flex: 1; overflow: auto; min-height: 180px; }
 table { border-collapse: collapse; width: 100%; }
-.sp-table th { position: sticky; top: 0; background: #f3f4f6; text-align: left; font-weight: 700; font-size: 13px; padding: 5px 8px; border-bottom: 1px solid var(--line); }
-.sp-table td { padding: 4px 8px; border-bottom: 1px solid #eceef1; font-size: 13.5px; white-space: nowrap; }
+.sp-table th { position: sticky; top: 0; z-index: 1; background: #f3f4f6; text-align: left; font-weight: 700; font-size: 13px; padding: 5px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.sp-table td { padding: 4px 6px; border-bottom: 1px solid #eceef1; font-size: 13.5px; white-space: nowrap; }
 .sp-table tbody tr { cursor: pointer; }
 .sp-table tbody tr:hover { background: #f2f6fd; }
 .sp-table tr.drop td { color: var(--bad); }

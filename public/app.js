@@ -351,7 +351,7 @@ function logEvent(t, d, note, drop) {
   body.appendChild(tr);
   while (body.children.length > 600) body.removeChild(body.firstChild);
   tr.scrollIntoView({ block: 'nearest' });
-  $('evCount').textContent = `${events.length} eventos`;
+  $('evCount').textContent = `${events.length} ${events.length === 1 ? 'evento' : 'eventos'}`;
 }
 
 /* ------------------------------------------------------------- dibujo */
@@ -390,7 +390,11 @@ function renderTopo() {
       const off = dev.kind === 'cloud' ? 72 : 52;
       const lx = dev.x + ux * off * sign, ly = dev.y + uy * off * sign;
       html += `<circle class="llight ${linkLight(end[0])}" cx="${lx}" cy="${ly}" r="5"/>`;
-      if (dev.kind !== 'cloud') html += `<text class="ifname" x="${lx + (uy !== 0 ? 10 : -14)}" y="${ly - 10}">${end[1]}</text>`;
+      if (dev.kind !== 'cloud') {
+        // la etiqueta va un poco más allá de la luz, por encima del cable, sin tocar el icono
+        const tx = dev.x + ux * (off + 24) * sign, ty = dev.y + uy * (off + 24) * sign - 9;
+        html += `<text class="ifname" x="${tx}" y="${ty}" text-anchor="middle">${end[1]}</text>`;
+      }
     }
   }
   for (const d of [...DEVICES, INET]) {
@@ -843,7 +847,9 @@ function updateSimButtons() {
   $('btnStep').disabled = !sim || animating || !queue.length;
   $('btnPlay').textContent = playing ? 'Pausa' : 'Reproducir';
   $('simNote').textContent = sim
-    ? (queue.length ? `${queue.length} datagrama(s) esperando en los cables. El reloj de los equipos está detenido.` : 'No hay datagramas en tránsito.')
+    ? (queue.length || animating
+      ? `${queue.length + (animating ? 1 : 0)} ${queue.length + (animating ? 1 : 0) === 1 ? 'datagrama' : 'datagramas'} en los cables. El reloj de los equipos está detenido.`
+      : 'No hay datagramas en tránsito.')
     : 'En tiempo real los datagramas se entregan al instante. Cambia a Simulación para seguirlos salto a salto.';
 }
 
